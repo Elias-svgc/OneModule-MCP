@@ -1,8 +1,10 @@
-# ZeroScript Free - AI Agent for your PC
+# ZeroScript Free - AI Agent for your PC (ZeroScriptModify v0.4.0)
 
-Turn a normal AI chat (ChatGPT, DeepSeek, Google Gemini, Kimi, GLM, Qwen, Arena or Meta AI) into an agent for your own computer, for free. Just describe what you want and the AI reads and writes files, searches folders and runs shell commands on your PC through a small local bridge. No API key and no coding required.
+Turn a normal AI chat (ChatGPT, DeepSeek, Google Gemini, Kimi, GLM, Qwen, Arena, Meta AI, **Claude**, **Grok**, **Mistral**, **AI Studio**) into an agent for your own computer, for free. Just describe what you want and the AI reads and writes files, searches folders and runs shell commands on your PC through a small local bridge. No API key and no coding required.
 
-It's a Chrome/Edge browser extension plus a local bridge that runs the local MCP servers. **DeepSeek is the recommended provider.** ChatGPT, Gemini, Kimi, GLM, Qwen, Arena and Meta AI also work. On ChatGPT, screenshots and image input are disabled on purpose (its free tier caps files/images on a separate quota from messages, so vision would only work part of the day); ChatGPT also summarises its own context in long sessions, so ZeroScript re-states its operating instructions periodically (shown as a "Reminder" chip) to stop it forgetting it can run commands. Gemini and Kimi can be less stable: Gemini tends to stop using the commands in long sessions, and Kimi sometimes reaches for its own native tools instead of the ZeroScript commands. On Arena, keep the mode dropdown on **Direct** (ZeroScript only supports Direct mode).
+It's a Chrome/Edge browser extension plus a local bridge that runs the local MCP servers. **DeepSeek is the recommended provider.** ChatGPT, Gemini, Kimi, GLM, Qwen, Arena, Meta AI, **Claude**, **Grok**, **Mistral**, and **AI Studio** also work. On ChatGPT, screenshots and image input are disabled on purpose (its free tier caps files/images on a separate quota from messages, so vision would only work part of the day); ChatGPT also summarises its own context in long sessions, so ZeroScript re-states its operating instructions periodically (shown as a "Reminder" chip) to stop it forgetting it can run commands. Gemini and Kimi can be less stable: Gemini tends to stop using the commands in long sessions, and Kimi sometimes reaches for its own native tools instead of the ZeroScript commands. On Arena, keep the mode dropdown on **Direct** (ZeroScript only supports Direct mode).
+
+*This fork is based on ZeroScript 1.9.2 core with the PC-agent layer (no Roblox/Luau tooling).*
 
 ## Setup
 
@@ -33,7 +35,7 @@ core/config.js        system prompt, feedback strings, tool categories (global Z
 core/parser.js        ZeroScript command parsing - pure string logic   (global ZSParse)
 core/main.js          agentic loop, UI, camouflage, session state      (uses ZSProvider)
 providers/deepseek.js everything DeepSeek-specific: DOM selectors, generation
-                      detection, send mechanics, composer modes…       (global ZSProvider)
+                      detection, send mechanics, composer modes...       (global ZSProvider)
 providers/gemini.js   same interface for Google Gemini (Angular DOM, Quill
                       composer, code-block masking)                    (global ZSProvider)
 providers/kimi.js     same interface for Kimi / Moonshot AI (Vue DOM, Lexical
@@ -52,6 +54,14 @@ providers/arena.js    same interface for Arena / arena.ai (React DOM, multi-mode
                       playground, A/B-comparison auto-commit, Direct-mode gate) (global ZSProvider)
 providers/meta.js     same interface for Meta AI / meta.ai (React DOM, textarea
                       composer, JSON-viewer + code-collapse masking)   (global ZSProvider)
+providers/claude.js   same interface for Claude / claude.ai (React DOM, textarea
+                      composer, code-block masking)                  (global ZSProvider)
+providers/grok.js     same interface for Grok / grok.com (React DOM, textarea
+                      composer, code-block masking)                  (global ZSProvider)
+providers/mistral.js  same interface for Mistral / chat.mistral.ai (React DOM, textarea
+                      composer, code-block masking)                  (global ZSProvider)
+providers/aistudio.js same interface for AI Studio / aistudio.google.com (React DOM,
+                      textarea composer, code-block masking)          (global ZSProvider)
 background.js         WebSocket to the local bridge (provider-agnostic)
 ```
 

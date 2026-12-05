@@ -130,8 +130,8 @@ def revisar_manifest():
         except Exception:
             PROBLEMAS.append("manifest.json: el campo 'key' no es base64 valido")
     hosts = data.get("host_permissions") or []
-    if len(hosts) not in (8, 14):
-        AVISOS.append(f"manifest.json: {len(hosts)} host_permissions (se esperaban 8 o 14)")
+    if len(hosts) not in (8, 14, 24):
+        AVISOS.append(f"manifest.json: {len(hosts)} host_permissions (se esperaban 8, 14 o 24)")
 
 
 def id_extension(ruta: Path) -> str:

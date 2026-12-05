@@ -1,15 +1,15 @@
-# ZeroScript Modify — Beta (v0.3.0)
+# ZeroScript Modify — Beta (v0.4.0)
 
 Fork **no oficial** de [ZeroScript Free](https://github.com/sebattfg/ZeroScript-Free) orientado a la **colaboración horizontal multi-IA** (sin agente jefe) sobre tu propio PC en Windows.
 
-- **Estado:** Beta (`0.3.0-beta`). Core local probado con suite automatizada en Python y pruebas JS de la extensión.
+- **Estado:** Beta (`0.4.0`). Core local probado con suite automatizada en Python y pruebas JS de la extensión. **Core de la extensión portado de ZeroScript 1.5.5 a 1.9.2** (solo PC-agent; sin Roblox/Luau).
 - **Licencia:** GPL-3.0 (heredada del proyecto original).
 - **Alcance:** Windows 10/11 con Python 3.12 embebido portable y extensión Chrome/Edge (MV3).
 
 ## Qué aporta esta versión
 
 1. **Dos vías unificadas sobre el mismo workspace:**
-   - **IAs en el navegador** (`zeroscript-extension/`): ChatGPT, DeepSeek, Gemini, Kimi, GLM, Qwen, Arena y Meta AI conectadas mediante `bridge.py` (`ws://127.0.0.1:17613`).
+   - **IAs en el navegador** (`zeroscript-extension/`): ChatGPT, DeepSeek, Gemini, Kimi, GLM, Qwen, Arena, Meta AI, **Claude**, **Grok**, **Mistral**, **AI Studio** conectadas mediante `bridge.py` (`ws://127.0.0.1:17613`).
    - **Clientes MCP de escritorio**: OpenCode, Claude Desktop, Antigravity, Codex CLI y Kimi Code CLI conectados por stdio a `pc_agent_mcp.py`.
 2. **Aislamiento por pestaña web y nombres reales (`bridge.py`, `chat-local/`):**
    - Cada pestaña de IA web recibe su propio proceso `pc_agent_mcp.py --agent <NombreDeLaWeb>` con lectura automática del modelo/nombre visible en la página web y sufijo numérico si hay dos pestañas iguales.

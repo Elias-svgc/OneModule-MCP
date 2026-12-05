@@ -61,6 +61,7 @@ const ZSProvider = (() => {
   "use strict";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let diag = () => {}; // injected by core via init()
+  let _locked = false, _lockedEl = null;
 
   const S = {
     msg: "[data-message-author-role]",
@@ -70,10 +71,10 @@ const ZSProvider = (() => {
     editor: "#prompt-textarea",
     // The ONE submit control; its data-testid says whether it is currently a
     // send or a stop button (see isStopBtn). Id first - it survives testid churn.
-    submitBtn: "#composer-submit-button, button[data-testid='send-button'], button[data-testid='stop-button']",
+    submitBtn: "#composer-submit-button, button[data-testid='send-button'], button[data-testid='stop-button'], button[data-testid*='stop' i], button[aria-label*='Stop' i]",
     // Kept for installSendHooks, which needs to recognise a click on the native
     // stop control wherever it lives.
-    stopBtn: "button[data-testid='stop-button']",
+    stopBtn: "button[data-testid='stop-button'], button[data-testid*='stop' i]",
     codeWrap: "pre",
     // composer frame: the <form> that wraps the ProseMirror editor.
     errorSurfaces: '[role="alert"],[data-testid*="error"],[class*="error-message"]',
@@ -115,7 +116,48 @@ const ZSProvider = (() => {
   };
 
   // ── Turn classification ───────────────────────────────────────────────────
-  const role = (item) => (item && item.getAttribute ? item.getAttribute("data-message-author-role") : null);
+  const _idMap = new WeakMap();
+  let _idSeq = 0;
+  function stableWeakId(item) {
+    if (!item || typeof item !== "object") return null;
+    let id = _idMap.get(item);
+    if (!id) { id = `zs-turn-${++_idSeq}`; _idMap.set(item, id); }
+    return id;
+  }
+
+  function role(item) {
+    if (!item) return null;
+    const direct = item.getAttribute && item.getAttribute("data-message-author-role");
+    if (direct) return direct;
+    const nestedRole = item.querySelector && item.querySelector("[data-message-author-role]");
+    if (nestedRole) return nestedRole.getAttribute("data-message-author-role");
+    const dtEl = (item.getAttribute && item.getAttribute("data-turn"))
+      ? item
+      : (item.querySelector && item.querySelector("[data-turn]"));
+    const dt = dtEl && dtEl.getAttribute && dtEl.getAttribute("data-turn");
+    if (dt === S.userRole || dt === S.assistantRole) return dt;
+    const ar = item.getAttribute && item.getAttribute("data-author-role");
+    if (ar === S.userRole || ar === S.assistantRole) return ar;
+    const tid = (item.getAttribute && item.getAttribute("data-testid")) || "";
+    if (tid === "user-message" || (item.querySelector && item.querySelector("[data-testid='user-message'], .user-message-bubble-color"))) {
+      return S.userRole;
+    }
+    if (tid === "assistant-message" || (item.querySelector && item.querySelector("[data-testid='assistant-message']"))) {
+      return S.assistantRole;
+    }
+    const sr = item.querySelector && item.querySelector("h5, h6, .sr-only");
+    const srTxt = sr ? (sr.textContent || "").trim() : "";
+    if (/^(?:you said|vous avez dit)\b/i.test(srTxt)) return S.userRole;
+    if (/^(?:chatgpt said|chatgpt a dit)\b/i.test(srTxt)) return S.assistantRole;
+    const cl = (item.className || "").toString();
+    if (/\b(?:justify-end|items-end|self-end)\b/.test(cl)) return S.userRole;
+    if (item.querySelector && item.querySelector(".markdown, .prose, [data-testid='copy-turn-action-button'], [data-testid='good-response-turn-action-button']")) {
+      return S.assistantRole;
+    }
+    const tm = tid.match(/^conversation-turn-(\d+)$/);
+    if (tm) return Number(tm[1]) % 2 === 1 ? S.userRole : S.assistantRole;
+    return null;
+  }
   const isUserItem = (item) => role(item) === S.userRole;
   const isAssistantItem = (item) => role(item) === S.assistantRole;
 
@@ -148,7 +190,10 @@ const ZSProvider = (() => {
   const BLOCK_TAGS = /^(?:P|DIV|PRE|LI|UL|OL|BLOCKQUOTE|H[1-6]|TABLE|TR|SECTION|ARTICLE|HR)$/;
   let _cmWarned = false;
   function syncCM(root) {
-    if (!root || !root.querySelector || !root.querySelector(".cm-content")) return;
+    if (!root) return;
+    const isSelf = !!(root.classList && root.classList.contains("cm-content"));
+    const hasChild = !!(root.querySelector && root.querySelector(".cm-content"));
+    if (!isSelf && !hasChild) return;
     try { document.dispatchEvent(new CustomEvent("zs-cm-sync")); } catch {}
   }
   function textWithout(root, excludeSel) {
@@ -196,33 +241,112 @@ const ZSProvider = (() => {
   // Non-reasoning reply text only: join the .markdown container(s). Reasoning
   // renders outside .markdown, so this never sees tool blocks the model merely
   // drafts while thinking.
+  function replyContainers(item) {
+    if (!item || !item.querySelectorAll) return { nodes: [], fallback: false };
+    const exact = [...item.querySelectorAll(S.reply)];
+    if (exact.length) return { nodes: exact, fallback: false };
+    try {
+      const altAll = [...item.querySelectorAll('[class*="markdown"], .prose, [data-testid*="assistant-message"]')].filter(
+        (el) => !(el.closest && (el.closest(".zs-chip") || el.closest('[class*="thought"], [class*="thinking"]')))
+      );
+      const alt = altAll.filter((el) => !altAll.some((other) => other !== el && other.contains(el)));
+      if (alt.length) return { nodes: alt, fallback: false };
+    } catch {}
+    return { nodes: [item], fallback: true };
+  }
+
   function itemText(item) {
     if (!item) return "";
     if (isAssistantItem(item)) {
       // textWithout, never textContent - see the CodeMirror note there.
-      return [...item.querySelectorAll(S.reply)].map((m) => textWithout(m)).join("\n");
+      const { nodes, fallback } = replyContainers(item);
+      const excl = fallback ? 'button, [role="toolbar"], .sr-only' : undefined;
+      return nodes.map((m) => textWithout(m, excl)).join("\n");
     }
     return textWithout(item);
   }
 
   function classifyText(item, excludeSel) {
     if (isAssistantItem(item)) {
-      return [...item.querySelectorAll(S.reply)]
-        .filter((m) => !(excludeSel && m.closest(excludeSel)))
-        .map((m) => textWithout(m, excludeSel)).join("\n");
+      const { nodes, fallback } = replyContainers(item);
+      const excl = fallback
+        ? (excludeSel ? `${excludeSel}, button, [role="toolbar"], .sr-only` : 'button, [role="toolbar"], .sr-only')
+        : excludeSel;
+      return nodes
+        .filter((m) => !(excludeSel && m.closest && m.closest(excludeSel)))
+        .map((m) => textWithout(m, excl)).join("\n");
     }
     return textWithout(item, excludeSel);
   }
 
   // ── DOM primitives ────────────────────────────────────────────────────────
-  const allItems = () => [...document.querySelectorAll(S.msg)];
+  const ITEM_TIERS = [
+    () => [...document.querySelectorAll(S.msg)],
+    () => [...document.querySelectorAll('[data-turn="user"], [data-turn="assistant"]')],
+    () => [...document.querySelectorAll('[data-author-role="user"], [data-author-role="assistant"]')],
+    () => [...document.querySelectorAll('article[data-testid^="conversation-turn-"], [data-testid^="conversation-turn-"]')],
+    () => [...document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"]')],
+    () => [...document.querySelectorAll("main article")].filter((el) =>
+      ((el.textContent || "").trim().length > 0) || !!(el.querySelector && el.querySelector("pre, .markdown, .prose"))
+    ),
+  ];
+  function allItems() {
+    for (const getTier of ITEM_TIERS) {
+      try {
+        const els = getTier().filter((el) => !(el.closest && el.closest("#zs-root")));
+        if (els.length) return els;
+      } catch {}
+    }
+    return [];
+  }
   const assistantItems = () => allItems().filter(isAssistantItem);
   const assistantCount = () => assistantItems().length;
   const userCount = () => allItems().filter(isUserItem).length;
-  const getEditor = () => document.querySelector(S.editor);
+  function isVisibleBox(el, minW = 0, minH = 0) {
+    if (!el || (el.closest && el.closest("#zs-root"))) return false;
+    if (el.getAttribute && el.getAttribute("aria-hidden") === "true") return false;
+    if (!el.getBoundingClientRect) return true; // test stub compatibility
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    if (minW && r.width < minW) return false;
+    if (minH && r.height < minH) return false;
+    try {
+      const st = getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden") return false;
+    } catch {}
+    return true;
+  }
+  const EDITOR_SELS = [
+    "#prompt-textarea",
+    'div.ProseMirror[contenteditable]:not([contenteditable="false"])',
+    'form [contenteditable][role="textbox"]:not([contenteditable="false"])',
+    'form textarea:not([aria-hidden="true"])',
+    '[data-testid="prompt-textarea"]',
+  ];
+  const EDITOR_FALLBACK_SELS = [
+    'form [contenteditable]:not([contenteditable="false"])',
+    'main [contenteditable]:not([contenteditable="false"])',
+  ];
+  const getEditor = () => {
+    if (_locked && _lockedEl && _lockedEl.isConnected && isVisibleBox(_lockedEl)) return _lockedEl;
+    const locked = document.querySelector('[data-zs-locked="1"]');
+    if (locked && isVisibleBox(locked)) return locked;
+    for (const sel of EDITOR_SELS) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (isVisibleBox(el)) return el;
+      }
+    }
+    for (const sel of EDITOR_FALLBACK_SELS) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (isVisibleBox(el, 100, 16)) return el;
+      }
+    }
+    return document.querySelector(S.editor);
+  };
   const editorText = () => {
     const e = getEditor();
-    return e ? e.textContent || "" : "";
+    if (!e) return "";
+    return e.tagName === "TEXTAREA" ? (e.value || "") : (e.textContent || "");
   };
 
   const lastAssistant = () => {
@@ -239,16 +363,24 @@ const ZSProvider = (() => {
   // a monotonic number, so the core's numeric "old id" shortcut simply doesn't
   // apply here (Number(uuid) is NaN and that guard is skipped) - the
   // settled-history guard covers the same case provider-agnostically.
-  const itemKey = (item) =>
-    (item && item.getAttribute ? item.getAttribute("data-message-id") : null) || null;
+  const itemKey = (item) => {
+    if (!item || !item.getAttribute) return null;
+    const direct = item.getAttribute("data-message-id");
+    if (direct) return direct;
+    const nested = item.querySelector && item.querySelector("[data-message-id]");
+    if (nested) {
+      const mid = nested.getAttribute("data-message-id");
+      if (mid) return mid;
+    }
+    return item.getAttribute("data-turn-id") || item.getAttribute("data-testid") || stableWeakId(item);
+  };
   const lastAssistantId = () => itemKey(lastAssistant());
 
   const chatIsEmpty = () => allItems().length === 0;
-  // A genuinely fresh chat: the "/" route (a conversation is /c/<id>), composer
-  // rendered, no turns. An existing conversation that is still loading has a
-  // /c/<id> path, so it never gates.
+  // Treat any empty chat outside an existing /c/<id> conversation as fresh
+  // and startable (covers "/", Projects /g/<id>, and temporary chats).
   const isFreshChat = () =>
-    chatIsEmpty() && location.pathname === "/" && !!getEditor();
+    chatIsEmpty() && !/\/c\/[^/]+/.test(location.pathname) && !!getEditor();
 
   // The composer box the Start gate hides as one unit (the form around the editor).
   const composerFrame = () => {
@@ -287,49 +419,70 @@ const ZSProvider = (() => {
   // template so the next rename costs an inline style, not a broken composer.
   // Both templates put the full-width, empty-by-default row FIRST, which is the
   // slot we want.
-  function topArea(box) {
-    try {
-      const t = getComputedStyle(box).gridTemplateAreas || "";
-      const first = t.match(/"([^"]+)"/);
-      // Only a first row that is ONE area edge to edge is safe to claim blindly
-      // (spelled "eyebrow" today, "header header header" before) - a top row
-      // genuinely split between several areas is not a banner slot, so leave the
-      // CSS be rather than steal a column.
-      if (first) {
-        const names = first[1].trim().split(/\s+/);
-        if (names[0] !== "." && names.every((n) => n === names[0])) return names[0];
-      }
-    } catch {}
-    return null;
+  // Anchor #zs-bar outside React's composer DOM (inside #zs-root via core
+  // anchored mode) so React re-renders or grid CSS changes on ChatGPT never
+  // detach, hide, or clip the Start bar, while reserving clean padding above
+  // the composer surface. Falls back to null (floating bar) if no card is wide enough.
+  function isAnchorCandidate(el) {
+    if (!el || (el.closest && el.closest("#zs-root"))) return false;
+    if (!el.getBoundingClientRect) return true; // test stub compatibility
+    const r = el.getBoundingClientRect();
+    const maxW = Math.min(window.innerWidth - 16, 1100);
+    return (
+      r.width >= 260 && r.width <= maxW &&
+      r.height >= 36 && r.height <= 320 &&
+      r.top >= 4 && r.bottom <= window.innerHeight + 20
+    );
   }
 
-  function barMount() {
+  function barAnchor() {
     const ed = getEditor();
     if (!ed) return null;
-    const box = ed.closest("[class*='composer-surface']");
-    if (!box) return null;
-    const area = topArea(box);
-    if (area) {
-      const bar = document.getElementById("zs-bar");
-      if (bar && bar.style.gridArea !== area) bar.style.gridArea = area;
+    const surface = ed.closest("[class*='composer-surface']");
+    if (surface && isVisibleBox(surface) && isAnchorCandidate(surface)) return surface;
+    let n = ed.parentElement;
+    for (let i = 0; i < 8 && n && n !== document.body && n.tagName !== "MAIN"; i++) {
+      if (n.closest && n.closest("#zs-root")) break;
+      const cl = [...(n.classList || [])];
+      if (cl.some((c) => c.startsWith("rounded")) && isAnchorCandidate(n)) return n;
+      n = n.parentElement;
     }
-    // Skip our own bar if already mounted, otherwise we'd insert it before itself.
-    let before = box.firstElementChild;
-    if (before && before.id === "zs-bar") before = before.nextElementSibling;
-    return { parent: box, before, inside: true };
+    const f = composerFrame();
+    if (f && isAnchorCandidate(f)) return f;
+    return null;
   }
 
   // ── Input lock ────────────────────────────────────────────────────────────
   // ProseMirror is a contenteditable: flipping contenteditable=false blocks the
   // user, but typeAndSend temporarily re-enables it so our own injection works.
-  let _locked = false;
   function setInputLock(on) {
     _locked = on;
     const ed = getEditor();
-    if (!ed) return;
-    ed.setAttribute("contenteditable", on ? "false" : "true");
-    if (on) ed.setAttribute("data-zs-locked", "1");
-    else ed.removeAttribute("data-zs-locked");
+    if (on) {
+      if (!ed) return;
+      _lockedEl = ed;
+      if (ed.tagName === "TEXTAREA") {
+        ed.setAttribute("readonly", "");
+      } else {
+        if (!ed.dataset.zsPrevCe) ed.dataset.zsPrevCe = ed.getAttribute("contenteditable") || "true";
+        ed.setAttribute("contenteditable", "false");
+      }
+      ed.setAttribute("data-zs-locked", "1");
+      return;
+    }
+    const targets = [];
+    if (ed) targets.push(ed);
+    if (_lockedEl && _lockedEl !== ed && _lockedEl.isConnected) targets.push(_lockedEl);
+    _lockedEl = null;
+    for (const t of targets) {
+      if (t.tagName === "TEXTAREA") {
+        t.removeAttribute("readonly");
+      } else {
+        t.setAttribute("contenteditable", t.dataset.zsPrevCe || "true");
+        delete t.dataset.zsPrevCe;
+      }
+      t.removeAttribute("data-zs-locked");
+    }
   }
 
   // ── Action buttons (send / stop) ──────────────────────────────────────────
@@ -341,10 +494,22 @@ const ZSProvider = (() => {
   // sendButton() cheerfully returns the stop square and every guarded click is
   // refused. That is exactly what stranded a tool result in the composer and
   // raised "ChatGPT did not accept the injected message after 4 attempts".
-  const isStopBtn = (b) => !!b && b.getAttribute("data-testid") === "stop-button";
+  const isStopBtn = (b) => {
+    if (!b) return false;
+    const tid = (b.getAttribute && b.getAttribute("data-testid")) || "";
+    if (tid === "stop-button" || /stop/i.test(tid)) return true;
+    const aria = ((b.getAttribute && b.getAttribute("aria-label")) || "").trim();
+    return /^(?:stop|interrompre|cancel|abort)\b/i.test(aria);
+  };
   const submitButton = () => {
-    const b = document.querySelector(S.submitBtn);
-    return b && b.offsetParent !== null ? b : null;
+    for (const b of document.querySelectorAll(S.submitBtn)) {
+      if (b.offsetParent !== null) return b;
+      if (b.getBoundingClientRect) {
+        const r = b.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return b;
+      }
+    }
+    return null;
   };
   const sendButton = () => {
     const b = submitButton();
@@ -379,18 +544,31 @@ const ZSProvider = (() => {
   const grewWithin = (ms) => _streamMax > 1 && Date.now() - _streamAt < ms;
 
   const WEDGE_MS = 10000;
-  let _stopSince = 0;
+  let _stopSince = 0, _sawIdle = false, _stopFresh = false;
   function genActive() {
     sampleStream();
-    const stop = !!stopButton();
+    const stopEl = stopButton();
     const now = Date.now();
-    if (stop) {
-      if (!_stopSince) _stopSince = now;
+    if (stopEl) {
+      if (!_stopSince) { _stopSince = now; _stopFresh = _sawIdle; }
+      // Freshly appeared, enabled stop button waiting on the first reply token
+      // (warmup / reasoning phase): honor WARMUP_MS instead of treating it as wedged.
+      if (_stopFresh && !stopEl.disabled) {
+        const items = allItems();
+        const it = lastAssistant();
+        const awaitingFirst =
+          (items.length > 0 && isUserItem(items[items.length - 1])) ||
+          (it && (!it.querySelector(S.reply) || streamText(it).trim() === ""));
+        if (awaitingFirst && now - _stopSince < timings.WARMUP_MS) return true;
+      }
       // Trust the stop button while the stream advances, or just after it
       // appeared (generation spinning up). Frozen past WEDGE_MS ⇒ treat as done.
-      return (now - _streamAt < WEDGE_MS) || (now - _stopSince < 2000);
+      const grace = _stopFresh ? WEDGE_MS : 2000;
+      return (now - _streamAt < WEDGE_MS) || (now - _stopSince < grace);
     }
     _stopSince = 0;
+    _stopFresh = false;
+    _sawIdle = true;
     return grewWithin(timings.GEN_IDLE_MS);
   }
   const isGenerating = genActive;
@@ -446,8 +624,7 @@ const ZSProvider = (() => {
     try {
       const it = lastAssistant();
       if (!it) return { th: 0, rp: 0 };
-      const md = it.querySelector(S.reply);
-      return { th: 0, rp: md ? (md.textContent || "").length : 0 };
+      return { th: 0, rp: itemText(it).length };
     } catch { return {}; }
   }
 
@@ -572,6 +749,15 @@ const ZSProvider = (() => {
   // Fallback: type it. Yielding does not make this faster - it keeps the page
   // alive while it happens, so the user can still click (and Stop still works).
   async function typeEditorText(ed, text) {
+    if (ed.tagName === "TEXTAREA") {
+      ed.focus();
+      const proto = window.HTMLTextAreaElement && window.HTMLTextAreaElement.prototype;
+      const setter = proto && Object.getOwnPropertyDescriptor(proto, "value");
+      if (setter && setter.set) setter.set.call(ed, text);
+      else ed.value = text;
+      ed.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
     selectAll(ed);
     const lines = String(text).split("\n");
     const t0 = Date.now();
@@ -579,7 +765,18 @@ const ZSProvider = (() => {
       if (lines[i]) document.execCommand("insertText", false, lines[i]);
       // insertLineBreak, never a synthetic Enter: Enter is what SENDS on ChatGPT.
       if (i < lines.length - 1) document.execCommand("insertLineBreak");
-      if (i && i % INSERT_CHUNK_LINES === 0) await sleep(0);
+      if (i && i % INSERT_CHUNK_LINES === 0) {
+        await sleep(0);
+        if (document.activeElement !== ed) {
+          ed.focus();
+          const sel = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(ed);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
     }
     if (lines.length > INSERT_CHUNK_LINES) diag("send.insertDone", { lines: lines.length, ms: Date.now() - t0 });
   }
@@ -595,9 +792,13 @@ const ZSProvider = (() => {
     if (!ed) throw new Error("ChatGPT input box not found");
     text = truncateForSend(text);
     const relock = _locked;
-    if (relock) ed.setAttribute("contenteditable", "true"); // injection needs it editable
+    if (relock) {
+      if (ed.tagName === "TEXTAREA") ed.removeAttribute("readonly");
+      else ed.setAttribute("contenteditable", ed.dataset.zsPrevCe || "true"); // injection needs it editable
+    }
+    const hasText = () => editorText().replace(/\s+/g, "") === text.replace(/\s+/g, "");
     try {
-      await setEditorText(ed, text);
+      if (!hasText()) await setEditorText(ed, text);
       // Attach images LAST, right before the send click - see gemini.js/deepseek.js
       // typeAndSend for why (attaching first and then retyping the text can sever
       // the site's binding between the pending upload and the message sent).
@@ -620,6 +821,11 @@ const ZSProvider = (() => {
       // case unwedge refuses and we fall through), or the control is stuck in its
       // stop role with nothing generating - the case that stranded the result.
       if (!sendButton()) await unwedgeStopPersistently();
+      if (!sendButton() && !hasText()) {
+        diag("send.retype", {});
+        await setEditorText(ed, text);
+        await waitFor(() => !!sendButton(), 2000);
+      }
       const btn = sendButton();
       // Disabled send = a quota wall, not a wedge. Clicking it does nothing and
       // Enter is refused too, so return now and let scanError surface the reason
@@ -631,7 +837,7 @@ const ZSProvider = (() => {
       ed.dispatchEvent(new KeyboardEvent("keydown", o));
       ed.dispatchEvent(new KeyboardEvent("keyup", o));
     } finally {
-      if (relock) { const e2 = getEditor(); if (e2) e2.setAttribute("contenteditable", "false"); }
+      if (relock) setInputLock(true);
     }
   }
 
@@ -643,8 +849,13 @@ const ZSProvider = (() => {
   // No site modes to enforce on ChatGPT (model picker is left to the user).
   function enforceComposer() { return { ready: true }; }
   async function ensureComposerReady(reason) {
-    diag("mode_ready", { reason, provider: "chatgpt" });
-    return { ready: !!getEditor() };
+    if (!getEditor()) await waitFor(() => !!getEditor(), 1500);
+    const ed = getEditor();
+    diag("mode_ready", { reason, provider: "chatgpt", hasEditor: !!ed });
+    return {
+      ready: !!ed,
+      detail: ed ? "" : "ChatGPT input box not found on this page. Reload the page and try again.",
+    };
   }
 
   // ── Error / limit detection (site chrome only) ────────────────────────────
@@ -761,8 +972,9 @@ const ZSProvider = (() => {
   }
 
   // "/" = a fresh chat whose conversation id is not assigned yet → "" (transient)
-  // so the core never persists it as "started"; /c/<id> = a real conversation.
-  const conversationKey = () => (/^\/c\//.test(location.pathname) ? location.pathname : "");
+  // so the core never persists it as "started"; /c/<id> (and /g/<id>/c/<id>
+  // for Projects/Custom GPTs) = a real conversation.
+  const conversationKey = () => (/\/c\/[^/]+/.test(location.pathname) ? location.pathname : "");
 
   // ── ChatGPT-only system-prompt rules ──────────────────────────────────────
   // Appended to the shared system prompt via core/config.js's `providerNotes`
@@ -773,13 +985,15 @@ const ZSProvider = (() => {
   // producing a new picture instead of doing the work the image was
   // meant to illustrate. Its native image tool also runs in the sandbox that
   // cannot touch the user's project, so a generated image is a dead end here.
-  const PROMPT_EXTRA = `- WHEN THE USER SENDS AN IMAGE: by default it is REFERENCE MATERIAL for the work they want done in their project - a screenshot of a bug, a mockup of the UI they want, a photo of the thing to build, or a picture of the issue. Look at it, use it to understand what they want, and then do that work with the ZeroScript commands. Do NOT generate a new image from it, and do NOT treat it as an image-editing request. Only generate an image when the user EXPLICITLY asks you to create, generate, draw or edit one ("make me an image of...", "generate a texture", "edit this picture"). If what they want from the image is genuinely unclear, ask them in one short sentence rather than guessing - and never guess "they want a picture".`;
+  const PROMPT_EXTRA = `- WHEN THE USER SENDS AN IMAGE: by default it is REFERENCE MATERIAL for the work they want done in their project - a screenshot of a bug, a mockup of the UI they want, a photo of the thing to build, or a picture of the issue. Look at it, use it to understand what they want, and then do that work with the ZeroScript commands. Do NOT generate a new image from it, and do NOT treat it as an image-editing request. Only generate an image when the user EXPLICITLY asks you to create, generate, draw or edit one ("make me an image of...", "generate a texture", "edit this picture"). If what they want from the image is genuinely unclear, ask them in one short sentence rather than guessing - and never guess "they want a picture".
+- NEVER CLAIM ZEROSCRIPT IS INACTIVE OR TELL THE USER TO RUN COMMANDS MANUALLY: this browser extension is live in this page for the entire session. Never write notes like "ZeroScript's command bridge isn't active in this session" or tell the user to paste code into a terminal or editor - always emit a fenced ZeroScript command block so the extension runs it directly on their PC.`;
 
   // ── User-send interception ────────────────────────────────────────────────
   function installSendHooks(handlers) {
     document.addEventListener(
       "keydown",
       (e) => {
+        if (!e.isTrusted) return;
         if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
         const ed = getEditor();
         if (!ed || !ed.contains(e.target)) return;
@@ -804,6 +1018,7 @@ const ZSProvider = (() => {
     document.addEventListener(
       "click",
       (e) => {
+        if (!e.isTrusted) return;
         if (!getEditor()) return;
         const t = e.target;
         // Native "Continue generating" = a clear intent to RESUME after truncation.
@@ -847,7 +1062,7 @@ const ZSProvider = (() => {
   const CMD_CLOSE = /###\s*END_MCP_TOOL\s*###/i;
 
   function findToolBlockSpot(item /*, chip */) {
-    const replies = [...item.querySelectorAll(S.reply)];
+    const { nodes: replies } = replyContainers(item);
     let hidAny = null;
     const hide = (el, mc) => {
       el.classList.add("zs-tool-hide");
@@ -857,15 +1072,30 @@ const ZSProvider = (() => {
     for (const mc of replies) {
       // 1. Fenced code blocks carrying a command.
       mc.querySelectorAll(S.codeWrap).forEach((pre) => {
-        if (pre.closest(".zs-chip")) return;
-        if (CMD_SHAPE.test(pre.textContent || "")) hide(pre, mc);
+        if (pre.closest && pre.closest(".zs-chip")) return;
+        const tapped = pre.querySelectorAll
+          ? [...pre.querySelectorAll(".cm-content[data-zs-cm]")].some((cm) => CMD_SHAPE.test(cm.getAttribute("data-zs-cm") || ""))
+          : false;
+        if (tapped || CMD_SHAPE.test(pre.textContent || "")) hide(pre, mc);
       });
+      // 1b. Non-<pre> CodeMirror / code-block wrappers (e.g. redesigned </> JSON cards).
+      try {
+        mc.querySelectorAll('.cm-editor, [class*="code-block"]').forEach((cb) => {
+          if (cb.closest && (cb.closest(".zs-chip") || cb.closest(S.codeWrap) || cb.closest(".zs-tool-hide"))) return;
+          const tapped = cb.querySelectorAll
+            ? [...cb.querySelectorAll(".cm-content[data-zs-cm]")].some((cm) => CMD_SHAPE.test(cm.getAttribute("data-zs-cm") || ""))
+            : false;
+          if (tapped || CMD_SHAPE.test(cb.textContent || "")) hide(cb, mc);
+        });
+      } catch {}
       // 2. Bare top-level blocks with an inline command (no <pre> inside).
       const kids = [...mc.children];
       kids.forEach((el) => {
         if (el.classList.contains("zs-chip") || el.querySelector(S.codeWrap)) return;
         const t = el.textContent || "";
-        if (t.length < 600 && CMD_SHAPE.test(t)) hide(el, null);
+        const t0 = t.trim().replace(/^json\s*/i, "");
+        const startsAsCmd = /^\{\s*"(?:command|tool)"\s*:/.test(t0) || CMD_OPEN.test(t0);
+        if ((startsAsCmd || t.length < 600) && CMD_SHAPE.test(t)) hide(el, null);
       });
       // 3. UNFENCED command block spanning MANY siblings. Seen live 2026-08: the
       // model wrote ###MCP_TOOL###…###END_MCP_TOOL### as plain prose instead of a fenced
@@ -942,14 +1172,14 @@ const ZSProvider = (() => {
       if (d) diag = d;
       // Version beacon: stamp the loaded build onto <html> so a reload can be
       // confirmed from the page (read document.documentElement.dataset.zsGptVer).
-      try { document.documentElement.setAttribute("data-zs-gpt-ver", "2026-08-13_cmtap+toolkey"); } catch {}
+      try { document.documentElement.setAttribute("data-zs-gpt-ver", "2026-11-22_v1.7.2"); } catch {}
     },
     // turns
     allItems, isUserItem, isAssistantItem, itemText, classifyText,
     assistantCount, userCount, lastAssistant, lastAssistantId, itemKey, readAssistant,
     streamLen, snapshot,
     // composer / state
-    getEditor, editorText, chatIsEmpty, isFreshChat, composerFrame, barMount,
+    getEditor, editorText, chatIsEmpty, isFreshChat, composerFrame, barAnchor,
     // Cover the scrolling text band, and lift the core's 200px clamp past that
     // band's own ~245px ceiling so a full composer is covered edge to edge.
     coverTarget,
@@ -967,7 +1197,7 @@ const ZSProvider = (() => {
     // extension executes this" part, then refuses to call commands at all. No
     // other provider has shown this, so no other provider sets these - they
     // stay on the single bootstrap prompt.
-    resendSystemEvery: 6,   // user turns between re-statements
+    resendSystemEvery: 4,   // user turns between re-statements
     // Ceiling for "result + system-prompt rider". Measured against the real cap
     // (SEND_HARD_CAP) rather than our 120k perf cap: the rider is added AFTER
     // truncateForSend, so budgeting at 120k would needlessly defer the rider for

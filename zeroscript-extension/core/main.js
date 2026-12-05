@@ -91,14 +91,18 @@
   // AI chat sites ZeroScript works on. Keep in sync with manifest.json
   // content_scripts and background.js PROVIDER_URLS when adding a provider.
   const AI_SITES = [
-    { name: "DeepSeek", url: "https://chat.deepseek.com/" },
-    { name: "ChatGPT", url: "https://chatgpt.com/" },
-    { name: "Gemini", url: "https://gemini.google.com/app" },
-    { name: "Kimi", url: "https://www.kimi.ai/" },
-    { name: "GLM", url: "https://chat.z.ai/" },
-    { name: "Qwen", url: "https://chat.qwen.ai/" },
-    { name: "Arena", url: "https://arena.ai/text/direct" },
-    { name: "Meta AI", url: "https://www.meta.ai/" },
+    { id: "deepseek", name: "DeepSeek", url: "https://chat.deepseek.com/" },
+    { id: "claude", name: "Claude", url: "https://claude.ai/new" },
+    { id: "chatgpt", name: "ChatGPT", url: "https://chatgpt.com/" },
+    { id: "gemini", name: "Gemini", url: "https://gemini.google.com/app" },
+    { id: "aistudio", name: "AI Studio", url: "https://aistudio.google.com/prompts/new_chat" },
+    { id: "grok", name: "Grok", url: "https://grok.com/" },
+    { id: "mistral", name: "Mistral", url: "https://chat.mistral.ai/" },
+    { id: "kimi", name: "Kimi", url: "https://www.kimi.ai/" },
+    { id: "glm", name: "GLM", url: "https://chat.z.ai/" },
+    { id: "qwen", name: "Qwen", url: "https://chat.qwen.ai/" },
+    { id: "arena", name: "Arena", url: "https://arena.ai/text/direct" },
+    { id: "meta", name: "Meta AI", url: "https://www.meta.ai/" },
   ];
 
   const A = {
@@ -174,6 +178,8 @@
     parked: false,
     // Timestamp of the last successful tool-catalogue refresh (see ensureTools).
     toolsAt: 0,
+    // Whether the most recent submitAndGetBase call actually landed/cleared.
+    lastSendOk: false,
   };
 
   async function waitFor(pred, timeout) {
@@ -252,6 +258,7 @@
   }
 
   async function submitAndGetBase(text, images) {
+    A.lastSendOk = false;
     captureSendToken();
     diag("send", { text: String(text).slice(0, 60), busy: P.isBusyNow() });
     A.injecting = true;
@@ -267,6 +274,9 @@
       if (_settleItem && _settleItem === P.lastAssistant() &&
           P.streamLen(_settleItem) > _settleLen0) {
         await waitFor(() => !P.isGenerating(), 4000);
+      }
+      if (P.sendDelayMs > 0 && !A.stop) {
+        await sleep(P.sendDelayMs);
       }
       const base = P.assistantCount();
       const preUser = P.userCount();
@@ -313,13 +323,14 @@
         tries++;
       }
       if (messageSent) diag("send.cleared", { tries });
+      A.lastSendOk = !!(messageSent || landed());
       // All retries exhausted with NO evidence the message landed (textarea never
       // cleared, no new turn). Silently returning here left the loop waiting for
       // a reply that will never come (~60s "empty" timeout) with zero explanation
       // - the reported "the tool result just never gets injected" symptom. Tell
       // the user what actually happened so they can nudge the conversation
       // themselves instead of watching a stuck bar.
-      if (!messageSent && !landed() && !A.stop) {
+      if (!A.lastSendOk && !A.stop) {
         diag("send.failed", { tries });
         ui.banner("warn", "Message could not be sent",
           `${P.displayName} did not accept the injected message after ${tries} attempts. ` +
@@ -738,7 +749,7 @@
       // truncates. We try clicking it directly (same turn) in the loop.
       if (P.findContinueBtn()) return { kind: "truncated", text: r, item: d.item };
       if (r === "") { diag("empty.why", { branch: "finalBlank" }); return { kind: "empty" }; }
-      return { kind: "text", text: r };
+      return { kind: "text", text: r, item: d.item };
     }
     return { kind: "timeout" };
   }
@@ -1286,6 +1297,30 @@
     try { return JSON.stringify(a, null, 2); } catch { return String(a); }
   }
 
+  // Matches plain-text replies where a model falsely claims ZeroScript's bridge
+  // is offline/inactive or tells the user to run the work manually.
+  const BRIDGE_AMNESIA_RE = new RegExp([
+    "\\b(?:zeroscript['’]?s?\\s+)?(?:command\\s+)?bridge\\s+(?:is\\s*not|isn['’]t|was\\s*not|wasn['’]t|appears?\\s+(?:to\\s+be\\s+)?)\\s*(?:active|connected|running|available|enabled|working|online)\\b",
+    "\\b(?:zeroscript['’]?s?\\s+)?(?:command\\s+)?bridge\\s+(?:is\\s+)?(?:offline|inactive|disconnected|unavailable)\\b",
+    "\\b(?:can['’]?t|cannot|unable\\s+to)\\s+(?:invoke|execute|run|call|access|reach|connect\\s+to)\\s+(?:those\\s+|any\\s+|zeroscript\\s+)?(?:commands?|tools?|mcp|bridge)\\b.{0,45}\\b(?:this\\s+session|directly|right\\s+now|from\\s+here)\\b",
+    "\\bno\\s+active\\s+(?:zeroscript|command|mcp|tool)\\s+(?:bridge|connection|session)\\b",
+    "\\b(?:paste|copy\\s+and\\s+paste)\\s+(?:the|this)\\s+(?:code|command|script)\\s+(?:above\\s+)?into\\s+(?:your\\s+|a\\s+)?(?:terminal|powershell|command\\s+prompt|editor|file)\\b",
+  ].join("|"), "i");
+
+  function isBridgeLive() {
+    const s = A.bridge || {};
+    if (!s.connected) return false;
+    const servers = s.servers || [];
+    const pc = servers.find((x) => x.id === "pc");
+    const pcUp = pc ? !!pc.alive : (!!s.mcpAlive || servers.some((x) => x.alive));
+    const pcTools = pc ? (pc.tools || 0) : (s.tools || 0);
+    return pcUp || pcTools > 0 || A.toolList.length > 0;
+  }
+
+  function looksLikeBridgeAmnesia(txt) {
+    return !!(txt && BRIDGE_AMNESIA_RE.test(txt));
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  AGENTIC LOOP
   // ════════════════════════════════════════════════════════════════════════
@@ -1299,6 +1334,10 @@
     A.loopKey = null; // pinned by syncSessionState once this chat has an id + content
     let truncCount = 0;
     const MAX_TRUNC = 6;
+    let amnesiaNudges = 0;
+    const MAX_AMNESIA_NUDGES = 1;
+    let busyRetries = 0;
+    const MAX_BUSY_RETRIES = 2;
     // Re-send the command list after this many successful tool calls. Kept high
     // so the reminder does not bloat the context too often.
     const REMIND_TOOLS_EVERY = 20;
@@ -1406,9 +1445,60 @@
           base = await submitAndGetBase(ZS.FEEDBACK.parseError(res.reason, failName));
           continue;
         }
-        if (res.kind === "text") break; // final answer
+        if (res.kind === "text") {
+          const errText = (res.text || "").trim();
+          if (errText && errText.length < 320 && P.isBusyMsg && P.isBusyMsg(errText)) {
+            if (busyRetries < MAX_BUSY_RETRIES && !A.stop) {
+              busyRetries++;
+              diag("loop.busyRetry", { provider: P.id, attempt: busyRetries, text: errText.slice(0, 120) });
+              ui.toast(`${P.displayName} hit a temporary error - retrying (${busyRetries}/${MAX_BUSY_RETRIES})…`);
+              await sleep(1500 * busyRetries);
+              if (A.stop) break;
+              let nativeTriggered = false;
+              if (P.clickRetryBtn) {
+                try {
+                  const clicked = await P.clickRetryBtn(res.item);
+                  if (clicked) {
+                    nativeTriggered = await waitFor(() => {
+                      if (P.isGenerating()) return true;
+                      const cur = (P.readAssistant().reply || "").trim();
+                      return cur !== "" && cur !== errText;
+                    }, 3500);
+                  }
+                } catch {}
+              }
+              if (nativeTriggered) {
+                base = Math.max(0, P.assistantCount() - 1);
+                A.sendToken = undefined;
+                continue;
+              }
+              base = await submitAndGetBase(
+                "The previous response failed with a temporary site error. Continue right where you left off with ONE fenced ZeroScript command block (do not use this site's built-in tools or code execution)."
+              );
+              continue;
+            }
+            const hint = P.bootErrorHint ? P.bootErrorHint(errText) : "";
+            diag("loop.providerError", { provider: P.id, text: errText.slice(0, 120) });
+            ui.banner("warn", `${P.displayName} returned an error`,
+              errText + (hint ? `\n\n${hint}` : ""));
+            break;
+          }
+          if (A.started && amnesiaNudges < MAX_AMNESIA_NUDGES && isBridgeLive() && looksLikeBridgeAmnesia(res.text)) {
+            amnesiaNudges++;
+            resetSysCount();
+            A.sysResendAt = Date.now();
+            diag("amnesia.recover", { nudge: amnesiaNudges, len: (res.text || "").length });
+            ui.toast("Reminding AI that the ZeroScript bridge is active…");
+            const cap = P.sendCharBudget || Infinity;
+            base = await submitAndGetBase(ZS.FEEDBACK.bridgeAmnesia(systemPrompt(), cap));
+            continue;
+          }
+          break; // final answer
+        }
 
         if (res.kind === "tool") {
+          amnesiaNudges = 0;
+          busyRetries = 0;
           const calls = res.calls;
           if (calls.length > 1) {
             base = await submitAndGetBase(ZS.FEEDBACK.multiTool(calls.map((c) => c.tool || "?")));
@@ -1720,7 +1810,7 @@
   // once the window has elapsed with nothing to piggyback on.
   const RESEND_SYS_EVERY = P.resendSystemEvery || 0;
   // Injected tool results get their own, larger budget (see sysResendDue).
-  const RESEND_SYS_EVERY_RESULTS = 12;
+  const RESEND_SYS_EVERY_RESULTS = P.resendSystemEveryResults || 8;
 
   // How much conversation has accumulated since the operating instructions were
   // last stated. PERSISTED per conversation, because both simpler designs failed
@@ -1863,6 +1953,43 @@
     return text + rider;
   }
 
+  function bootFailureReason(res) {
+    if (!res) return { title: `${P.displayName} startup failed`, body: "No response received from the chat." };
+    if (res.kind === "context_limit") {
+      return {
+        title: `${P.displayName} reached its context limit`,
+        body: ((res.detail || "") + " Open a new chat and click Start again.").trim(),
+      };
+    }
+    if (res.kind === "too_long") {
+      return {
+        title: "Conversation too long",
+        body: `${P.displayName} rejected the prompt length. Open a new chat or shorten your Custom prompt.`,
+      };
+    }
+    if (res.kind === "timeout") {
+      return {
+        title: `No response from ${P.displayName}`,
+        body: `${P.displayName} did not respond in time during startup. Try again or switch models.`,
+      };
+    }
+    if (res.kind === "empty") {
+      return {
+        title: `${P.displayName} returned an empty reply`,
+        body: `${P.displayName} did not produce a reply at startup. Try clicking Start again or open a new chat.`,
+      };
+    }
+    const errText = (res.text || "").trim();
+    if (res.kind === "text" && errText && errText.length < 320 && P.isBusyMsg && P.isBusyMsg(errText)) {
+      const hint = P.bootErrorHint ? P.bootErrorHint(errText) : "";
+      return {
+        title: `${P.displayName} returned an error`,
+        body: errText + (hint ? `\n\n${hint}` : ""),
+      };
+    }
+    return null;
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  SESSION BOOTSTRAP  ("Starting Up" animated chip, shown in the conversation)
   // ════════════════════════════════════════════════════════════════════════
@@ -1888,8 +2015,6 @@
     A.toolCallsSinceReminder = 0; // fresh reminder cadence for the new session
     ui.setStarting(true);
     ui.updateStartGate(); // refresh the bar into its "starting" state
-    P.setInputLock(true); // block user input during bootstrap
-    ui.inputCover(true);  // cover the composer ("Working…") for the WHOLE Starting Up
     try {
       await ensureTools(true); // boot: always take a fresh catalogue (the TTL then
                                // covers the list_commands / list_mcp_servers calls
@@ -1902,22 +2027,49 @@
       }
       const modeState = await P.ensureComposerReady("startup");
       if (!alive()) return;
-      if (!modeState.ready) {
+      if (!modeState || !modeState.ready) {
+        diag("start.modeNotReady", { provider: P.id, ...(modeState || {}) });
         ui.banner("warn", `${P.displayName} mode not ready`,
+          (modeState && modeState.detail) ||
           `Could not switch ${P.displayName} to the required mode. Start a new chat or reload the page, then try again.`);
         return;
       }
+      ui.inputCover(true);  // cover the composer ("Working…") for the WHOLE Starting Up
       const prompt = systemPrompt();
       const base = await submitAndGetBase(prompt);
       if (!alive()) return;
+      if (!A.lastSendOk) {
+        diag("start.sendFailed", { provider: P.id });
+        return;
+      }
+      P.setInputLock(true); // lock user input once the bootstrap prompt has been dispatched
       // (syncSessionState pins A.startingKey to the conversation id once the chat
       // has content, and aborts this bootstrap if the user opens a new empty chat.)
       decorate.sweep(); // show the animated "Starting Up" chip immediately
-      const startRes = await waitForResponse(base);
+      let startRes = await waitForResponse(base);
       if (!alive()) return;
       // The user halted the bootstrap (our Stop or the site's native stop). Do
       // NOT declare the session ready - abort quietly so "Start" stays available.
       if (A.stop || startRes.kind === "stopped") { diag("start.aborted", { kind: startRes.kind }); return; }
+      if (startRes.kind === "text" && P.isBusyMsg && P.isBusyMsg((startRes.text || "").trim()) && P.clickRetryBtn && !A.stop) {
+        diag("start.busyRetry", { provider: P.id, text: (startRes.text || "").slice(0, 120) });
+        ui.toast(`${P.displayName} hit a temporary error - retrying startup…`);
+        await sleep(2000);
+        if (!alive() || A.stop) return;
+        const retried = await P.clickRetryBtn(startRes.item);
+        if (retried) {
+          A.sendToken = undefined;
+          startRes = await waitForResponse(Math.max(0, P.assistantCount() - 1));
+          if (!alive()) return;
+          if (A.stop || startRes.kind === "stopped") { diag("start.aborted", { kind: startRes.kind }); return; }
+        }
+      }
+      const startFail = bootFailureReason(startRes);
+      if (startFail) {
+        diag("start.failed", { provider: P.id, kind: startRes.kind, title: startFail.title });
+        ui.banner("warn", startFail.title, startFail.body);
+        return;
+      }
 
       // If the model calls list_commands as instructed, run it and wait for the "ready" reply.
       const firstName = startRes.calls && startRes.calls[0] && startRes.calls[0].tool;
@@ -1938,9 +2090,20 @@
           decorate.toolBox(startRes.item, "Loading commands", "done", `${pcCount} commands`, true);
         }
         const base2 = await submitAndGetBase(toolFeedback);
+        if (!alive()) return;
+        if (!A.lastSendOk) {
+          diag("start.send2Failed", { provider: P.id });
+          return;
+        }
         const readyRes = await waitForResponse(base2); // wait for "I'm ready" reply
         if (!alive()) return;
         if (A.stop || readyRes.kind === "stopped") { diag("start.aborted", { kind: readyRes.kind }); return; }
+        const readyFail = bootFailureReason(readyRes);
+        if (readyFail) {
+          diag("start.readyFailed", { provider: P.id, kind: readyRes.kind, title: readyFail.title });
+          ui.banner("warn", readyFail.title, readyFail.body);
+          return;
+        }
       }
       A.started = true;
       rememberSession(P.conversationKey()); // survives virtualization AND reloads
@@ -2007,7 +2170,8 @@
     if (chip) chip.remove();
     item.classList.remove("zs-hidden");
     item.querySelectorAll(".zs-tool-hide").forEach((e) => e.classList.remove("zs-tool-hide"));
-    item.querySelectorAll(".zs-cmd-mask").forEach((e) => e.classList.remove("zs-cmd-mask"));
+    item.classList.remove("zs-cmd-mask", "zs-cmd-mask-all");
+    item.querySelectorAll(".zs-cmd-mask, .zs-cmd-mask-all").forEach((e) => e.classList.remove("zs-cmd-mask", "zs-cmd-mask-all"));
     delete item.dataset.zs;
     delete item.dataset.zsig;
     delete item.dataset.zphase;
@@ -2599,14 +2763,14 @@
           <span id="zs-dot" class="off" title=""></span>
           <span id="zs-brand">ZeroScriptModify <span class="zs-free">v${EXT_VERSION}</span></span>
           <span id="zs-state"></span>
-          <button id="zs-action"></button>
-          <button id="zs-stop" hidden>■ Stop</button>
+          <button type="button" id="zs-action"></button>
+          <button type="button" id="zs-stop" hidden>■ Stop</button>
           <a id="zs-discord" href="https://discord.gg/D5G2HAzX8z" target="_blank" rel="noopener" title="Need help? Join our Discord"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></a>
-          <button id="zs-switch" aria-label="Switch AI and options" title="Switch AI, custom prompt, support"><span id="zs-switch-name"></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
-          <button id="zs-support" aria-label="Support ZeroScript" title="Support ZeroScript"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+          <button type="button" id="zs-switch" aria-label="Switch AI and options" title="Switch AI, custom prompt, support"><span id="zs-switch-name"></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button type="button" id="zs-support" aria-label="Support ZeroScript" title="Support ZeroScript"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
         </div>
         <div id="zs-menu" hidden></div>
-        ${P.unstableWarning ? `<button id="zs-unstable" aria-label="Provider may be unstable" hidden>⚠ unstable</button>` : ""}
+        ${P.unstableWarning ? `<button type="button" id="zs-unstable" aria-label="Provider may be unstable" hidden>⚠ unstable</button>` : ""}
       `;
       document.documentElement.appendChild(root);
       bar = root.querySelector("#zs-bar");
@@ -2628,7 +2792,10 @@
       document.documentElement.classList.add(`zs-site-${P.id}`);
 
       actionBtn.addEventListener("click", onActionClick);
-      stopBtn.addEventListener("click", stopLoop);
+      stopBtn.addEventListener("click", (e) => {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        stopLoop();
+      });
       unstableEl = root.querySelector("#zs-unstable");
       if (unstableEl) {
         // Set the native tooltip via PROPERTY, not the HTML template: the warning
@@ -2679,9 +2846,27 @@
 
     // The primary button does different things depending on the current state
     // (set by renderBar via actionBtn.dataset.kind).
-    function onActionClick() {
+    async function onActionClick(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
       const kind = actionBtn.dataset.kind;
-      if (kind === "start" || kind === "start-degraded") startSession();
+      if (kind === "start" || kind === "start-degraded") { startSession(); return; }
+      if (kind === "switchmode" && P.switchToSupportedMode) {
+        try { await P.switchToSupportedMode(); } catch {}
+        return;
+      }
+      if (kind === "newchat") {
+        let moved = false;
+        if (P.openNewChat) {
+          try { moved = !!(await P.openNewChat()); } catch {}
+        }
+        if (!moved) {
+          const site = AI_SITES.find((s) =>
+            (s.id && s.id === P.id) ||
+            s.name.toLowerCase() === (P.displayName || "").toLowerCase()
+          );
+          if (site) location.assign(site.url);
+        }
+      }
     }
 
     // ── Custom prompt (persisted) ───────────────────────────────────────────
@@ -2794,11 +2979,11 @@
       const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
       let sites = "";
       for (const s of AI_SITES) {
-        const current = s.name.toLowerCase() === here;
+        const current = (s.id && s.id === P.id) || s.name.toLowerCase() === here;
         const label = `<span class="zs-site-name"><span>${s.name}</span><span class="zs-site-host">${hostOf(s.url)}</span></span>`;
         sites += current
           ? `<div class="zs-site-opt zs-site-here">${label}<span class="zs-site-badge">active</span></div>`
-          : `<button class="zs-site-opt" data-u="${s.url}">${label}<span class="zs-site-go">&rarr;</span></button>`;
+          : `<button type="button" class="zs-site-opt" data-u="${s.url}">${label}<span class="zs-site-go">&rarr;</span></button>`;
       }
       const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const mergedServers = mergedMcpServers();
@@ -2812,7 +2997,7 @@
         // yet (just added/removed, still restarting) - shown neutral, not red.
         const healthClass = s.alive === true ? "on" : s.alive === false ? "off" : "unknown";
         const healthTitle = s.alive === true ? `${s.tools || 0} tools available` : s.alive === false ? "offline" : "status unknown";
-        mcpList += `<div class="zs-mcp-item"><span class="zs-mcp-health zs-mcp-health-${healthClass}" title="${healthTitle}"></span><div class="zs-mcp-info"><span class="zs-mcp-name">${esc(s.name)}</span><span class="zs-mcp-url">${esc(s.command || s.id)}</span></div><button class="zs-mcp-remove" data-id="${esc(s.id)}" title="Remove">✕</button></div>`;
+        mcpList += `<div class="zs-mcp-item"><span class="zs-mcp-health zs-mcp-health-${healthClass}" title="${healthTitle}"></span><div class="zs-mcp-info"><span class="zs-mcp-name">${esc(s.name)}</span><span class="zs-mcp-url">${esc(s.command || s.id)}</span></div><button type="button" class="zs-mcp-remove" data-id="${esc(s.id)}" title="Remove">✕</button></div>`;
       });
       menuEl.innerHTML =
         `<div class="zs-menu-head"><span class="zs-menu-logo">ZeroScriptModify</span><span class="zs-menu-tag">v${EXT_VERSION}</span></div>
@@ -2822,7 +3007,7 @@
          </section>
          <section class="zs-menu-sec">
            <div class="zs-sec-label"><span>Support</span></div>
-           <button class="zs-tip-opt zs-tip-kofi" data-u="${KOFI_URL}"><span>Tip on Ko-fi</span><span class="zs-tip-sub">any amount</span></button>
+           <button type="button" class="zs-tip-opt zs-tip-kofi" data-u="${KOFI_URL}"><span>Tip on Ko-fi</span><span class="zs-tip-sub">any amount</span></button>
          </section>
          <section class="zs-menu-sec">
            <div class="zs-sec-label"><span>PC access</span></div>
@@ -2836,7 +3021,7 @@
            <div class="zs-sec-label"><span>Custom prompt</span></div>
            <div class="zs-menu-note">Added below the system prompt on every new session. The built-in prompt can't be edited.</div>
            <textarea id="zs-set-text" rows="4" placeholder="e.g. Always explain what you are about to change. Prefer small, focused edits."></textarea>
-           <div class="zs-set-row"><button id="zs-set-save">Save</button><span id="zs-set-status"></span></div>
+           <div class="zs-set-row"><button type="button" id="zs-set-save">Save</button><span id="zs-set-status"></span></div>
          </section>
          <section class="zs-menu-sec">
            <div class="zs-sec-label"><span>MCP servers</span></div>
@@ -2845,7 +3030,7 @@
            <div class="zs-mcp-sep"></div>
            <input id="zs-mcp-name" class="zs-mcp-field" placeholder="Name, e.g. Blender" />
            <input id="zs-mcp-url" class="zs-mcp-field" placeholder="Start command, e.g. npx -y @some/mcp-server" />
-           <div class="zs-set-row"><button id="zs-mcp-add">Add server</button><span id="zs-mcp-status"></span></div>
+           <div class="zs-set-row"><button type="button" id="zs-mcp-add">Add server</button><span id="zs-mcp-status"></span></div>
          </section>`;
       const open = (url) => { try { window.open(url, "_blank", "noopener"); } catch {} menuEl.hidden = true; };
       menuEl.querySelectorAll("button.zs-site-opt, .zs-tip-opt").forEach((b) =>
@@ -2956,10 +3141,10 @@
         `</ol>` +
         `<div class="zs-setup-copy-row">` +
           `<input type="text" id="zs-setup-link" readonly value="${GITHUB_URL}">` +
-          `<button id="zs-setup-copy">Copy</button>` +
+          `<button type="button" id="zs-setup-copy">Copy</button>` +
         `</div>` +
         videoBtn +
-        `<button id="zs-setup-dismiss">Got it</button>`;
+        `<button type="button" id="zs-setup-dismiss">Got it</button>`;
       document.documentElement.appendChild(setupCard);
 
       setupCard.querySelector("#zs-setup-copy").addEventListener("click", () => {
@@ -3106,7 +3291,8 @@
         disabled = !bridgeOk && !addonOk;
       } else {
         toneClass = "noagent";
-        msg = `No agent here. Open a new chat to start one.`;
+        msg = `Existing chat · no agent here.`;
+        label = "＋ New agent chat"; kind = "newchat"; disabled = false;
       }
       // Parked on visibility: the loop is alive but deliberately frozen because
       // this tab is not the foreground tab of its window. Say so explicitly -
@@ -3127,7 +3313,13 @@
         const modeWarn = P.modeWarning();
         if (modeWarn) {
           toneClass = "warn"; warn = true; msg = modeWarn;
-          if (kind === "start" || kind === "start-degraded") disabled = true;
+          if (P.switchToSupportedMode) {
+            label = P.modeSwitchLabel || "Switch mode";
+            kind = "switchmode";
+            disabled = false;
+          } else if (kind === "start" || kind === "start-degraded") {
+            disabled = true;
+          }
         }
       }
       // Only touch the DOM when something actually changed. renderBar runs on
@@ -3228,7 +3420,7 @@
       b.className = "zs-banner limit zs-stale";
       b.innerHTML = `<div class="zs-banner-t">⚠ Reload this page to reconnect ZeroScript</div>
         <div class="zs-banner-m">ZeroScript was updated or reloaded while this tab was open, so this page is still running the old copy and commands can no longer run. Your bridge is fine - only this page needs refreshing.</div>
-        <div class="zs-banner-acts"><button class="zs-banner-reload">Reload page</button></div>`;
+        <div class="zs-banner-acts"><button type="button" class="zs-banner-reload">Reload page</button></div>`;
       b.querySelector(".zs-banner-reload").addEventListener("click", () => location.reload());
       root.appendChild(b);
       bridgeBannerEl = b;
@@ -3250,7 +3442,7 @@
         : "";
       b.innerHTML = `<div class="zs-banner-t">⚠ Lost connection to ZeroScript</div>
         <div class="zs-banner-m">The ZeroScript bridge stopped on your PC. Restart it (run start.bat): the agent will reconnect automatically as soon as it is detected again.</div>
-        <div class="zs-banner-acts">${videoLink}<button class="zs-banner-x">Close</button></div>`;
+        <div class="zs-banner-acts">${videoLink}<button type="button" class="zs-banner-x">Close</button></div>`;
       b.querySelector(".zs-banner-x").addEventListener("click", () => { b.remove(); if (bridgeBannerEl === b) bridgeBannerEl = null; });
       root.appendChild(b);
       bridgeBannerEl = b;
@@ -3373,6 +3565,7 @@
     // borrowing to seat the bar (see the anchored branch below). Cleared when we
     // leave anchored mode so the site's composer returns to its normal layout.
     let anchorPadEl = null;
+    let noEditorSince = 0, noEditorLogged = false;
     function clearAnchorPad() {
       if (anchorPadEl) { try { anchorPadEl.style.paddingTop = ""; } catch {} anchorPadEl = null; }
     }
@@ -3403,6 +3596,9 @@
       if (root && !root.isConnected) {
         try { document.documentElement.appendChild(root); } catch {}
       }
+      if (bar && !bar.isConnected && root) {
+        try { root.appendChild(bar); } catch {}
+      }
 
       // The instability warning floats just ABOVE the bar (not inside it), so it
       // never crowds the row on narrow composers like Gemini. Positioned from the
@@ -3429,13 +3625,16 @@
       // Preferred: in-flow mount inside the composer (no overlap, full width).
       const mount = computeBarMount();
       if (mount) {
+        noEditorSince = 0; noEditorLogged = false;
         clearAnchorPad();
         if (bar.parentElement !== mount.parent || bar.nextElementSibling !== mount.before) {
           try { mount.parent.insertBefore(bar, mount.before || null); } catch {}
         }
         if (!bar.classList.contains("zs-bar-inline")) {
           bar.classList.add("zs-bar-inline");
-          bar.style.cssText = ""; // drop any leftover float positioning
+          bar.style.left = "";
+          bar.style.top = "";
+          bar.style.width = ""; // drop any leftover float positioning without clearing provider grid styles
         }
         // Transparent (blends in) when mounted INSIDE the input box; surface card
         // when mounted ABOVE it. The provider's barMount() signals which via .inside.
@@ -3460,26 +3659,28 @@
       // a child of the framework's DOM. barAnchor() returns the element to hug.
       const anchorEl = (P.barAnchor && P.barAnchor()) || null;
       if (anchorEl && anchorEl.isConnected) {
-        bar.classList.remove("zs-bar-inline", "zs-bar-inside");
-        bar.classList.add("zs-bar-anchored");
-        if (root && bar.parentElement !== root) root.appendChild(bar);
         const r = anchorEl.getBoundingClientRect();
-        if (!r.width) { bar.style.display = "none"; clearAnchorPad(); if (menuEl) menuEl.hidden = true; return; }
-        bar.style.display = "flex";
-        const bh = bar.offsetHeight || 34;
-        if (anchorPadEl && anchorPadEl !== anchorEl) clearAnchorPad();
-        anchorPadEl = anchorEl;
-        anchorEl.style.paddingTop = (bh + 6) + "px"; // reserve the strip the bar sits in (+gap)
-        bar.style.left = Math.round(r.left) + "px";
-        bar.style.top = Math.round(r.top) + "px";
-        bar.style.width = Math.round(r.width) + "px";
-        if (menuEl && !menuEl.hidden) {
-          bar.classList.remove("zs-bar-inline"); // ensure fixed geometry for menu math
-          menuEl.style.right = Math.round(window.innerWidth - (r.left + r.width)) + "px";
-          menuEl.style.bottom = Math.round(window.innerHeight - r.top + 6) + "px";
-          menuEl.style.maxHeight = Math.max(140, Math.round(r.top - 16)) + "px";
+        if (r.width >= 180 && r.height >= 24 && r.top >= 0 && r.top < window.innerHeight - 20) {
+          noEditorSince = 0; noEditorLogged = false;
+          bar.classList.remove("zs-bar-inline", "zs-bar-inside");
+          bar.classList.add("zs-bar-anchored");
+          if (root && bar.parentElement !== root) root.appendChild(bar);
+          bar.style.display = "flex";
+          const bh = bar.offsetHeight || 34;
+          if (anchorPadEl && anchorPadEl !== anchorEl) clearAnchorPad();
+          anchorPadEl = anchorEl;
+          anchorEl.style.paddingTop = (bh + 6) + "px"; // reserve the strip the bar sits in (+gap)
+          bar.style.left = Math.round(r.left) + "px";
+          bar.style.top = Math.round(r.top) + "px";
+          bar.style.width = Math.round(r.width) + "px";
+          if (menuEl && !menuEl.hidden) {
+            bar.classList.remove("zs-bar-inline"); // ensure fixed geometry for menu math
+            menuEl.style.right = Math.round(window.innerWidth - (r.left + r.width)) + "px";
+            menuEl.style.bottom = Math.round(window.innerHeight - r.top + 6) + "px";
+            menuEl.style.maxHeight = Math.max(140, Math.round(r.top - 16)) + "px";
+          }
+          return;
         }
-        return;
       }
       bar.classList.remove("zs-bar-anchored");
       clearAnchorPad();
@@ -3491,14 +3692,22 @@
         if (root && bar.parentElement !== root) root.appendChild(bar);
       }
       const f = (P.getEditor && P.getEditor()) || (P.composerFrame && P.composerFrame());
-      if (!f) { bar.style.display = "none"; if (menuEl) menuEl.hidden = true; return; }
+      if (!f) {
+        if (!noEditorSince) noEditorSince = Date.now();
+        else if (!noEditorLogged && Date.now() - noEditorSince > 3000) {
+          noEditorLogged = true;
+          diag("bar.noEditor", { provider: P.id, path: location.pathname });
+        }
+        bar.style.display = "none"; if (menuEl) menuEl.hidden = true; return;
+      }
+      noEditorSince = 0; noEditorLogged = false;
       bar.style.display = "flex";
       const r = f.getBoundingClientRect();
       if (!r.width) { bar.style.display = "none"; return; }
       const w = Math.min(r.width, BAR_MAX_W);
-      const left = Math.round(r.left + (r.width - w) / 2);
+      const left = Math.max(4, Math.min(window.innerWidth - w - 4, Math.round(r.left + (r.width - w) / 2)));
       const bh = bar.offsetHeight || 40;
-      const top = Math.max(4, Math.round(r.top - bh - BAR_GAP));
+      const top = Math.max(4, Math.min(window.innerHeight - bh - 4, Math.round(r.top - bh - BAR_GAP)));
       bar.style.width = w + "px";
       bar.style.left = left + "px";
       bar.style.top = top + "px";
@@ -3735,7 +3944,7 @@
       b.className = `zs-banner ${kind}`;
       b.innerHTML = `<div class="zs-banner-t"></div><div class="zs-banner-m"></div>
         <div class="zs-banner-acts">
-          <button class="zs-banner-x">Close</button>
+          <button type="button" class="zs-banner-x">Close</button>
         </div>`;
       b.querySelector(".zs-banner-t").textContent = title;
       b.querySelector(".zs-banner-m").textContent = msg;

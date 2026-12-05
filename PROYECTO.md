@@ -1,7 +1,7 @@
 # ZeroScript Modify - Documentación del proyecto
 
-> Documento generado el 15-nov-2026 y actualizado el 23-nov-2026 leyendo el código y la configuración reales de la carpeta
-> `%USERPROFILE%\Documents\Monero\ZeroScriptModify` (Beta `0.3.0`).
+> Documento generado el 15-nov-2026 y actualizado el 05-dic-2026 leyendo el código y la configuración reales de la carpeta
+> `%USERPROFILE%\Documents\Monero\ZeroScriptModify` (Beta `0.4.0`).
 > La carpeta se llamó antes `ZeroScript-Free-1.5.5 - copia`; las rutas antiguas que aparecen en
 > `backups\` y `logs\` son históricas.
 > Lo que aparece como "verificado" se comprobó ejecutando o leyendo el archivo; lo marcado como
@@ -243,7 +243,7 @@ como `No se esperaba . en este momento`. Todo queda en `logs\start.log`.
   latido. `core\main.js` (263 KB) contiene el bucle del agente, la interfaz y la confirmación antes de
   escribir o ejecutar comandos. `core\parser.js` interpreta los comandos de la IA.
 - Un archivo por proveedor en `providers\`: DeepSeek, Kimi, Arena, Qwen, ChatGPT, Gemini, GLM, Meta.
-- **El manifest actual carga los 8 proveedores** (verificado leyendo `manifest.json`): DeepSeek, ChatGPT, Gemini, Kimi, GLM, Arena, Meta AI y Qwen. ChatGPT y Qwen inyectan además un script en el mundo MAIN (`chatgpt-cm.js`, `qwen-net.js`).
+- **El manifest actual carga los 12 proveedores** (verificado leyendo `manifest.json`): DeepSeek, ChatGPT, Gemini, Kimi, GLM, Arena, Meta AI, Qwen, Claude, Grok, Mistral y AI Studio. ChatGPT y Qwen inyectan además un script en el mundo MAIN (`chatgpt-cm.js`, `qwen-net.js`).
 - Pruebas en Node: `node test-parser.js` y `node test-chatgpt.js`.
 
 ### 4.8 Otros
@@ -325,7 +325,7 @@ py -3 limpiar_buzon.py --apply              REM archiva leídos de más de 30 d�
 type nul > wake_off                         REM apaga el despertar al instante
 ```
 
-## 8. Estado de esta instalación (actualizado el 21-nov-2026)
+## 8. Estado de esta instalación (actualizado el 05-dic-2026)
 
 - **Portabilidad y arranque embebido (19–21 nov 2026):** `runtime\python\` incluye Python **3.12.10**
   portable con `websockets 17.4` y `watchdog 7.1.0` (`preparar_portable.bat`/`.ps1`). `start.bat` lo
@@ -333,12 +333,15 @@ type nul > wake_off                         REM apaga el despertar al instante
   configuraciones usan rutas relativas (`"."` y `"workspace_wake"`), y `manifest.json` fija el ID
   `kmjgngkgeagldpddkklmdmllbkdopldb` mediante `"key"` RSA (falta recargar una vez en Chrome para
   dejar el ID anterior `jgigjkahlhhfcmbnlbmbbcdpeljdkidp`).
+- **Core 1.9.2 portado (05-dic-2026):** extensión actualizada de ZeroScript 1.5.5 a 1.9.2 (solo PC-agent).
+  12 proveedores: DeepSeek, ChatGPT, Gemini, Kimi, GLM, Arena, Meta AI, Qwen, **Claude**, **Grok**, **Mistral**, **AI Studio**.
+  Mejoras genéricas portadas: `sendDelayMs`, `bridgeAmnesia`, reintentos, barra auto-reparable, botón Stop propagado, `newchat`/`switchmode`.
 - **Vigilante de cambios activo:** `vigilante_cambios.py` corriendo (`pythonw.exe`, PID `10356`) sin
   falsos positivos al leer archivos y con auto-instalación automática en PCs nuevas (`ensure`).
 - **`wake_off` activo:** el despertar automático está frenado temporalmente hasta validar el agente
   `wake` de OpenCode con un modelo con cuota disponible.
 - **Pruebas:** `comprobar_proyecto.py` pasa con 0 problemas y 0 avisos; `pc_agent_mcp.py --check`
-  pasa en perfil normal y restringido (`allow_write: false`); pruebas JS de la extensión 45/45.
+  pasa en perfil normal y restringido (`allow_write: false`); pruebas JS de la extensión 37/37.
 
 **Registro histórico de pruebas previas (15–18 nov 2026):**
 

@@ -25,6 +25,30 @@ All notable changes to ZeroScript Modify are documented here.
 - Eliminado el acceso directo residual en `zeroscript-extension/providers/` y normalizados finales de línea CRLF en `chat-local/` y scripts `.py`.
 - Rebranding de la extensión a `ZeroScriptModify v0.2.0` y tareas `asyncio` supervisadas en `bridge.py`.
 
+## [0.4.0] - 2026-12-05
+
+### Added - ZeroScript core port 1.5.5 to 1.9.2 (5 Dec 2026)
+- **New providers (PC-adapted):** claude.js, grok.js, mistral.js, aistudio.js in zeroscript-extension/providers/.
+- **Existing providers updated:** arena, chatgpt, chatgpt-cm, deepseek, gemini, glm, kimi, meta, qwen, qwen-net merged from 1.9.2 (generic changes only; no Luau/Roblox).
+- **Generic 1.9.2 core improvements ported to core/main.js:**
+  - AI site IDs and new providers in AI_SITES.
+  - lastSendOk, sendDelayMs, text-response item in typeAndSend.
+  - bridgeAmnesia in FEEDBACK (config.js), retries in isBusyMsg/clickRetryBtn.
+  - Amnesia nudges, resendSystemEveryResults, bootFailureReason, safer startup flow.
+  - zs-cmd-mask-all cleanup, newchat/switchmode actions, bar positioning/self-heal fixes.
+  - Stop-button propagation, type="button" on all buttons.
+- **core/config.js:** FEEDBACK.bridgeAmnesia added (PC-adapted).
+- **background.js / popup.js:** PROVIDER_URLS and SUPPORTED_HOSTS expanded (Claude, AI Studio, Grok, Mistral, ChatGPT www, Arena/LMArena). Popup says "Run start.bat".
+- **manifest.json** v0.4.0: 24 hosts / content scripts new, key / name preserved.
+- **overlay.css:** generic 1.9.2 UI styles merged.
+
+### Removed (intentional)
+- No Roblox, Luau, Studio, execute_luau, multi_edit, skills, Roblox-specific UI.
+
+### Security & Tests
+- All tests pass: test-parser.js (29 PASS), test-chatgpt.js (8 PASS), Python suite (9 OK), pc_agent_mcp.py --check (2.3.0).
+- comprobar_proyecto.py OK (host_permissions 24 accepted).
+
 ## [Unreleased]
 
 ### Added — portabilidad, solo lectura y arranque embebido (19–21 nov 2026)
