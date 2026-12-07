@@ -218,6 +218,36 @@ class TestPcAgentControls(unittest.TestCase):
         mcp.tool_read({"path": "nota.txt"})
         self.assertIn("Edited", mcp.tool_edit({"path": "nota.txt", "old_string": "hola", "new_string": "ok"}))
 
+    def test_pc_read_image_returns_mcp_image_block_and_validates_errors(self) -> None:
+        import base64
+
+        tiny_png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        img_path = self.ws / "muestra.png"
+        img_path.write_bytes(tiny_png)
+
+        res = mcp.dispatch_tool("pc_read_image", {"path": "muestra.png"})
+        self.assertIsInstance(res, dict)
+        assert isinstance(res, dict)
+        self.assertFalse(res.get("_is_error", False))
+        blocks = res.get("_mcp_content")
+        self.assertIsInstance(blocks, list)
+        self.assertEqual(len(blocks), 2)
+        self.assertEqual(blocks[0]["type"], "text")
+        self.assertIn("1x1", blocks[0]["text"])
+        self.assertEqual(blocks[1]["type"], "image")
+        self.assertEqual(blocks[1]["mimeType"], "image/png")
+        self.assertEqual(base64.b64decode(blocks[1]["data"]), tiny_png)
+
+        bad_ext = self.ws / "notas.txt"
+        bad_ext.write_text("no soy imagen", encoding="utf-8")
+        err_ext = mcp.dispatch_tool("pc_read_image", {"path": "notas.txt"})
+        self.assertTrue(isinstance(err_ext, str) and err_ext.startswith("ERROR:"))
+
+        err_missing = mcp.dispatch_tool("pc_read_image", {"path": "no_existe.png"})
+        self.assertTrue(isinstance(err_missing, str) and err_missing.startswith("ERROR:"))
+
 
 class TestDespertarAndWatcherAndRouting(unittest.TestCase):
     def test_despertar_allowed_senders_wildcards(self) -> None:

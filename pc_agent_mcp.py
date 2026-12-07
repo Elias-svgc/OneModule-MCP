@@ -51,6 +51,7 @@
 # ──────────────────────────────────────────────────────────────────────────
 from __future__ import annotations
 
+import base64
 import collections
 import concurrent.futures
 import contextlib
@@ -185,6 +186,27 @@ TOOLS: list[dict[str, Any]] = [
                 "path": {"type": "string", "description": "File path, absolute or relative to the workspace."},
                 "offset": {"type": "integer", "minimum": 1, "description": "First line to return (1-based, default 1)."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 20000, "description": "Maximum lines to return (default 2000)."},
+            },
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_read_image",
+        "description": "Read a local image file (PNG, JPEG, WebP, GIF, BMP) and return it as an MCP image content block so vision-capable clients can inspect it directly. Optional crop [x, y, width, height] and pixel coordinate grid help inspect UI regions precisely.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Image file path, absolute or relative to the workspace."},
+                "crop": {
+                    "type": "array",
+                    "items": {"type": "integer"},
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "description": "Optional [x, y, width, height] pixel rectangle to crop before returning.",
+                },
+                "grid": {"type": "integer", "minimum": 20, "maximum": 500, "description": "Optional pixel step (e.g. 100) to overlay a labeled coordinate grid on the returned copy."},
+                "max_dim": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Optional max width/height in pixels to downscale the returned copy."},
             },
             "required": ["path"],
             "additionalProperties": False,
@@ -329,6 +351,7 @@ _TOOL_TITLES = {
     "pc_system_info": "System info",
     "pc_list": "List directory",
     "pc_read": "Read file",
+    "pc_read_image": "Read image file",
     "pc_write": "Write file",
     "pc_edit": "Edit file",
     "pc_glob": "Find files",
@@ -339,7 +362,7 @@ _TOOL_TITLES = {
     "msg_wait": "Wait for mailbox message",
     "msg_reply": "Reply to mailbox message",
 }
-_READ_ONLY_TOOLS = {"pc_system_info", "pc_list", "pc_read", "pc_glob", "pc_grep"}
+_READ_ONLY_TOOLS = {"pc_system_info", "pc_list", "pc_read", "pc_read_image", "pc_glob", "pc_grep"}
 # msg_inbox and msg_wait change the read flags, so they are not read-only, but
 # they never delete or overwrite user content. Keep destructiveHint false so
 # clients do not warn as much as they do for writes and shell commands.
@@ -545,7 +568,7 @@ def build_instructions() -> str:
     return "\n".join([
         "ZeroScript PC agent: local filesystem and shell access for this computer.",
         f"Workspace: {CFG['workspace']}. Relative paths resolve against it. {scope}",
-        "Tools: pc_system_info, pc_list, pc_read, pc_write, pc_edit, pc_glob, "
+        "Tools: pc_system_info, pc_list, pc_read, pc_read_image, pc_write, pc_edit, pc_glob, "
         "pc_grep, pc_shell, msg_send, msg_inbox, msg_wait, msg_reply.",
         "Call pc_system_info when you need project context or before reviewing "
         "files: it includes the recent file changes (compact diffs and authors) "
@@ -1126,6 +1149,262 @@ def tool_read(args: dict[str, Any]) -> str:
     if not selected:
         body = "(no lines in that range)"
     return truncate(header + "\n" + body)
+
+
+_IMAGE_MIME_BY_EXT = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+}
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
+
+def _detect_image_mime(path: Path, data: bytes) -> str:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data.startswith(b"BM"):
+        return "image/bmp"
+    mime = _IMAGE_MIME_BY_EXT.get(path.suffix.lower())
+    if mime:
+        return mime
+    raise ValueError(
+        f"unsupported image format for '{path.name}' (supported: png, jpg, jpeg, webp, gif, bmp)"
+    )
+
+
+def _image_dimensions_from_bytes(data: bytes, mime: str) -> tuple[int, int] | None:
+    try:
+        if mime == "image/png" and len(data) >= 24:
+            return (
+                int.from_bytes(data[16:20], "big"),
+                int.from_bytes(data[20:24], "big"),
+            )
+        if mime == "image/gif" and len(data) >= 10:
+            return (
+                int.from_bytes(data[6:8], "little"),
+                int.from_bytes(data[8:10], "little"),
+            )
+        if mime == "image/bmp" and len(data) >= 26:
+            return (
+                abs(int.from_bytes(data[18:22], "little", signed=True)),
+                abs(int.from_bytes(data[22:26], "little", signed=True)),
+            )
+        if mime == "image/jpeg" and len(data) >= 4:
+            idx = 2
+            sof_markers = {
+                0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+            }
+            while idx + 4 < len(data):
+                while idx < len(data) and data[idx] != 0xFF:
+                    idx += 1
+                while idx < len(data) and data[idx] == 0xFF:
+                    idx += 1
+                if idx >= len(data):
+                    break
+                marker = data[idx]
+                idx += 1
+                if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                    continue
+                if idx + 2 > len(data):
+                    break
+                seg_len = int.from_bytes(data[idx : idx + 2], "big")
+                if marker in sof_markers and idx + 7 <= len(data):
+                    h = int.from_bytes(data[idx + 3 : idx + 5], "big")
+                    w = int.from_bytes(data[idx + 5 : idx + 7], "big")
+                    return (w, h)
+                if seg_len < 2:
+                    break
+                idx += seg_len
+    except Exception:
+        pass
+    return None
+
+
+def _transform_image_bytes(
+    raw: bytes,
+    crop: list[int] | None,
+    grid: int | None,
+    max_dim: int | None,
+) -> tuple[bytes, str, int, int, tuple[int, int, int, int]]:
+    try:
+        import cv2  # type: ignore
+        import numpy as np  # type: ignore
+    except Exception:
+        cv2 = None
+        np = None
+
+    if cv2 is not None and np is not None:
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise ValueError("could not decode image with OpenCV")
+        orig_h, orig_w = img.shape[:2]
+        x0, y0, cw, ch = 0, 0, orig_w, orig_h
+        if crop is not None:
+            x0 = max(0, min(orig_w - 1, int(crop[0])))
+            y0 = max(0, min(orig_h - 1, int(crop[1])))
+            cw = max(1, min(orig_w - x0, int(crop[2])))
+            ch = max(1, min(orig_h - y0, int(crop[3])))
+            img = img[y0 : y0 + ch, x0 : x0 + cw].copy()
+        scale = 1.0
+        if max_dim is not None and max(img.shape[0], img.shape[1]) > max_dim:
+            scale = max_dim / float(max(img.shape[0], img.shape[1]))
+            new_w = max(1, int(round(img.shape[1] * scale)))
+            new_h = max(1, int(round(img.shape[0] * scale)))
+            img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
+        if grid is not None:
+            out_h, out_w = img.shape[:2]
+            first_x = ((x0 + grid - 1) // grid) * grid
+            for gx in range(first_x, x0 + cw, grid):
+                px = int(round((gx - x0) * scale))
+                if 0 <= px < out_w:
+                    cv2.line(img, (px, 0), (px, out_h - 1), (0, 255, 255), 1)
+                    cv2.putText(
+                        img, str(gx), (px + 2, 16),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 3, cv2.LINE_AA,
+                    )
+                    cv2.putText(
+                        img, str(gx), (px + 2, 16),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA,
+                    )
+            first_y = ((y0 + grid - 1) // grid) * grid
+            for gy in range(first_y, y0 + ch, grid):
+                py = int(round((gy - y0) * scale))
+                if 0 <= py < out_h:
+                    cv2.line(img, (0, py), (out_w - 1, py), (0, 255, 255), 1)
+                    cv2.putText(
+                        img, str(gy), (4, max(14, py - 3)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 3, cv2.LINE_AA,
+                    )
+                    cv2.putText(
+                        img, str(gy), (4, max(14, py - 3)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA,
+                    )
+        ok, encoded = cv2.imencode(".png", img)
+        if not ok:
+            raise RuntimeError("failed to encode image as PNG")
+        return encoded.tobytes(), "image/png", orig_w, orig_h, (x0, y0, cw, ch)
+
+    try:
+        import io
+        from PIL import Image, ImageDraw  # type: ignore
+    except Exception as exc:
+        raise RuntimeError(
+            "crop/grid/max_dim requires OpenCV (cv2) or Pillow (PIL) in the MCP Python runtime"
+        ) from exc
+
+    with Image.open(io.BytesIO(raw)) as pil_img:
+        img = pil_img.convert("RGB")
+        orig_w, orig_h = img.size
+        x0, y0, cw, ch = 0, 0, orig_w, orig_h
+        if crop is not None:
+            x0 = max(0, min(orig_w - 1, int(crop[0])))
+            y0 = max(0, min(orig_h - 1, int(crop[1])))
+            cw = max(1, min(orig_w - x0, int(crop[2])))
+            ch = max(1, min(orig_h - y0, int(crop[3])))
+            img = img.crop((x0, y0, x0 + cw, y0 + ch))
+        scale = 1.0
+        if max_dim is not None and max(img.size) > max_dim:
+            scale = max_dim / float(max(img.size))
+            new_w = max(1, int(round(img.size[0] * scale)))
+            new_h = max(1, int(round(img.size[1] * scale)))
+            img = img.resize((new_w, new_h))
+        if grid is not None:
+            draw = ImageDraw.Draw(img)
+            out_w, out_h = img.size
+            first_x = ((x0 + grid - 1) // grid) * grid
+            for gx in range(first_x, x0 + cw, grid):
+                px = int(round((gx - x0) * scale))
+                if 0 <= px < out_w:
+                    draw.line([(px, 0), (px, out_h - 1)], fill=(255, 255, 0), width=1)
+                    draw.text((px + 2, 2), str(gx), fill=(255, 255, 0))
+            first_y = ((y0 + grid - 1) // grid) * grid
+            for gy in range(first_y, y0 + ch, grid):
+                py = int(round((gy - y0) * scale))
+                if 0 <= py < out_h:
+                    draw.line([(0, py), (out_w - 1, py)], fill=(255, 255, 0), width=1)
+                    draw.text((4, max(2, py - 12)), str(gy), fill=(255, 255, 0))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue(), "image/png", orig_w, orig_h, (x0, y0, cw, ch)
+
+
+def tool_read_image(args: dict[str, Any]) -> dict[str, Any]:
+    path = resolve_path(args.get("path"), must_exist=True)
+    if not path.is_file():
+        raise IsADirectoryError(f"not a file: {path}")
+    size = path.stat().st_size
+    if size <= 0:
+        raise ValueError(f"image file is empty: {path}")
+    if size > _MAX_IMAGE_BYTES:
+        raise ValueError(
+            f"image file is too large ({size:,} bytes; max {_MAX_IMAGE_BYTES:,} bytes)"
+        )
+    raw = path.read_bytes()
+    mime = _detect_image_mime(path, raw)
+
+    crop_arg = args.get("crop")
+    crop: list[int] | None = None
+    if crop_arg is not None:
+        if not isinstance(crop_arg, list) or len(crop_arg) != 4:
+            raise ValueError("crop must be a 4-integer array [x, y, width, height]")
+        crop = [int(v) for v in crop_arg]
+        if crop[2] <= 0 or crop[3] <= 0:
+            raise ValueError("crop width and height must be positive")
+
+    grid_arg = args.get("grid")
+    grid = int(grid_arg) if grid_arg is not None else None
+    if grid is not None and not (20 <= grid <= 500):
+        raise ValueError("grid must be between 20 and 500 pixels")
+
+    max_dim_arg = args.get("max_dim")
+    max_dim = int(max_dim_arg) if max_dim_arg is not None else None
+    if max_dim is not None and not (64 <= max_dim <= 4096):
+        raise ValueError("max_dim must be between 64 and 4096 pixels")
+
+    details: list[str] = []
+    if crop is not None or grid is not None or max_dim is not None or mime == "image/bmp":
+        out_bytes, mime, orig_w, orig_h, (x0, y0, cw, ch) = _transform_image_bytes(
+            raw, crop, grid, max_dim
+        )
+        details.append(f"original={orig_w}x{orig_h}")
+        if crop is not None:
+            details.append(f"crop=[{x0},{y0},{cw},{ch}]")
+        if grid is not None:
+            details.append(f"grid={grid}px")
+        if max_dim is not None:
+            details.append(f"max_dim={max_dim}")
+    else:
+        out_bytes = raw
+        dims = _image_dimensions_from_bytes(out_bytes, mime)
+        if dims:
+            details.append(f"{dims[0]}x{dims[1]}")
+
+    if len(out_bytes) > _MAX_IMAGE_BYTES:
+        raise ValueError(
+            f"encoded image is too large ({len(out_bytes):,} bytes; pass max_dim to downscale)"
+        )
+    details.append(mime)
+    details.append(f"{len(out_bytes):,} bytes")
+    caption = f"{display_path(path)} ({', '.join(details)})"
+    encoded_b64 = base64.b64encode(out_bytes).decode("ascii")
+    return {
+        "_mcp_content": [
+            {"type": "text", "text": caption},
+            {"type": "image", "data": encoded_b64, "mimeType": mime},
+        ],
+        "_summary": caption,
+    }
 
 
 def tool_write(args: dict[str, Any]) -> str:
@@ -1993,6 +2272,7 @@ TOOL_HANDLERS = {
     "pc_system_info": lambda args: tool_system_info(),
     "pc_list": tool_list,
     "pc_read": tool_read,
+    "pc_read_image": tool_read_image,
     "pc_write": tool_write,
     "pc_edit": tool_edit,
     "pc_glob": tool_glob,
@@ -2005,7 +2285,7 @@ TOOL_HANDLERS = {
 }
 
 
-def dispatch_tool(name: str, args: dict[str, Any]) -> str:
+def dispatch_tool(name: str, args: dict[str, Any]) -> str | dict[str, Any]:
     handler = TOOL_HANDLERS.get(name)
     if handler is None:
         return f"ERROR: unknown PC tool '{name}'. Use list_commands to see the available tools."
@@ -2015,11 +2295,12 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> str:
         log(f"{name} ok")
         if vigilante_cambios is not None and _workspace_can_see_watcher():
             try:
+                summary = str(result.get("_summary") or "") if isinstance(result, dict) else result
                 vigilante_cambios.record_mcp_action(
                     CFG["agent_name"],
                     name,
                     safe_args,
-                    result,
+                    summary,
                     is_error=False,
                 )
             except Exception:
@@ -2224,13 +2505,20 @@ def main(argv: list[str] | None = None) -> int:
 
     def _run_tool_call(req_id: Any, tool_name: str, tool_args: dict[str, Any]) -> None:
         try:
-            text = dispatch_tool(tool_name, tool_args)
+            outcome = dispatch_tool(tool_name, tool_args)
+            if isinstance(outcome, dict) and isinstance(outcome.get("_mcp_content"), list):
+                content = outcome["_mcp_content"]
+                is_error = bool(outcome.get("_is_error", False))
+            else:
+                text = str(outcome)
+                content = [{"type": "text", "text": text}]
+                is_error = text.startswith("ERROR:")
             send({
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
-                    "content": [{"type": "text", "text": text}],
-                    "isError": text.startswith("ERROR:"),
+                    "content": content,
+                    "isError": is_error,
                 },
             })
         except Exception as exc:

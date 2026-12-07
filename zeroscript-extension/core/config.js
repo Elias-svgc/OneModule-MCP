@@ -24,7 +24,7 @@ const ZS = (() => {
   function toolCategory(name) {
     const n = (name || "").includes("/") ? name.split("/").pop() : (name || "");
     if (n === "list_commands" || n === "list_tools" || n === "list_mcp_servers") return "read";
-    if (/^(pc_system_info|pc_list|pc_read|pc_glob|pc_grep)$/.test(n)) return "read";
+    if (/^(pc_system_info|pc_list|pc_read|pc_read_image|pc_glob|pc_grep)$/.test(n)) return "read";
     if (/^(pc_write|pc_edit)$/.test(n)) return "edit";
     if (n === "pc_shell") return "shell";
     if (n === "screen_capture") return "screen";
@@ -250,6 +250,8 @@ IMPORTANT: Your very first action is to write \`list_commands\` with no params (
       "Call it when you need the environment (OS, user, workspace, drives) or recent project changes (compact diffs and authors from the change watcher) before reviewing files; relative paths resolve against the reported workspace.",
     pc_read:
       "Returns LINE|CONTENT lines. The LINE| prefix is only for reference - never copy it into old_string or new_string. Read before pc_edit so old_string matches byte-for-byte. Use offset/limit for large files; binary files are refused.",
+    pc_read_image:
+      "Read a local image (PNG, JPEG, WebP, GIF, BMP) and return an MCP image block for visual inspection. Optional crop, grid and max_dim require Pillow or OpenCV in the agent runtime.",
     pc_write:
       "Creates or replaces the WHOLE file (parent folders are created). Use it for new files or complete rewrites; for small changes prefer pc_edit so the rest of the file stays untouched.",
     pc_edit:
