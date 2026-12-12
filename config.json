@@ -3,6 +3,14 @@
     "pc": {
       "command": "pc_agent_mcp.py",
       "args": []
+    },
+    "roblox": {
+      "command": "launch_studio_mcp.py",
+      "args": []
+    },
+    "sculptgl": {
+      "command": "engines/sculptgl_mcp.py",
+      "args": []
     }
   }
 }

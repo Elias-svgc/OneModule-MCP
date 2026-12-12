@@ -369,6 +369,46 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         connect();
         sendResponse({ ok: true });
         break;
+      case "sculptgl_register": {
+        try {
+          const resp = await fetch("http://127.0.0.1:17624/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(msg.info || {}),
+          });
+          sendResponse(await resp.json());
+        } catch (err) {
+          sendResponse({ ok: false, error: String(err) });
+        }
+        break;
+      }
+      case "sculptgl_poll": {
+        try {
+          const resp = await fetch("http://127.0.0.1:17624/poll?timeout=15");
+          sendResponse(await resp.json());
+        } catch (err) {
+          sendResponse({ ok: false, error: String(err) });
+        }
+        break;
+      }
+      case "sculptgl_result": {
+        try {
+          const resp = await fetch("http://127.0.0.1:17624/result", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: msg.id,
+              ok: !!msg.ok,
+              result: msg.result,
+              error: msg.error,
+            }),
+          });
+          sendResponse(await resp.json());
+        } catch (err) {
+          sendResponse({ ok: false, error: String(err) });
+        }
+        break;
+      }
       default:
         sendResponse({ ok: false, error: "unknown message" });
     }

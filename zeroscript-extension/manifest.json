@@ -28,6 +28,7 @@
     "https://chat.lmsys.org/*",
     "https://www.meta.ai/*",
     "https://meta.ai/*",
+    "https://stephaneginier.com/*",
     "http://127.0.0.1/*",
     "ws://127.0.0.1/*"
   ],
@@ -131,6 +132,11 @@
       "matches": ["https://chat.qwen.ai/*"],
       "js": ["core/config.js", "core/parser.js", "providers/qwen.js", "core/main.js"],
       "css": ["overlay.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://stephaneginier.com/sculptgl/*"],
+      "js": ["providers/sculptgl.js"],
       "run_at": "document_idle"
     }
   ]
