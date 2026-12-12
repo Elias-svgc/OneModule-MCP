@@ -43,8 +43,16 @@ PY_FILES = [
     "vigilante_cambios.py",
     "limpiar_buzon.py",
     "chat-local/server.py",
+    "launch_studio_mcp.py",
+    "engines/mcp_base.py",
+    "engines/blender_mcp.py",
+    "engines/godot_mcp.py",
+    "engines/unity_mcp.py",
+    "engines/sculptgl_mcp.py",
+    "engines/setup_engines.py",
     "comprobar_proyecto.py",
     "tests/test_zeroscript.py",
+    "tests/test_engines.py",
 ]
 
 JSON_FILES = {
@@ -130,8 +138,8 @@ def revisar_manifest():
         except Exception:
             PROBLEMAS.append("manifest.json: el campo 'key' no es base64 valido")
     hosts = data.get("host_permissions") or []
-    if len(hosts) not in (8, 14, 24):
-        AVISOS.append(f"manifest.json: {len(hosts)} host_permissions (se esperaban 8, 14 o 24)")
+    if len(hosts) not in (8, 14, 24, 25):
+        AVISOS.append(f"manifest.json: {len(hosts)} host_permissions (se esperaban 8, 14, 24 o 25)")
 
 
 def id_extension(ruta: Path) -> str:

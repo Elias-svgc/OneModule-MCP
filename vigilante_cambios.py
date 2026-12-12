@@ -1105,13 +1105,14 @@ def _pythonw() -> str:
     return str(candidate) if candidate.exists() else sys.executable
 
 
+STARTUP_LNK_NAME = "ZeroScript_Vigilante_Cambios.lnk"
 STARTUP_VBS_NAME = "ZeroScript_Vigilante_Cambios.vbs"
 
 
-def _startup_vbs_path() -> Path | None:
+def _startup_dir() -> Path | None:
     override = os.environ.get("ZS_VIGILANTE_STARTUP_DIR", "").strip()
     if override:
-        return Path(override) / STARTUP_VBS_NAME
+        return Path(override)
     if os.name != "nt":
         return None
     appdata = os.environ.get("APPDATA", "").strip()
@@ -1124,28 +1125,74 @@ def _startup_vbs_path() -> Path | None:
         / "Start Menu"
         / "Programs"
         / "Startup"
-        / STARTUP_VBS_NAME
     )
+
+
+def _startup_lnk_path() -> Path | None:
+    base = _startup_dir()
+    return (base / STARTUP_LNK_NAME) if base is not None else None
+
+
+def _startup_vbs_path() -> Path | None:
+    base = _startup_dir()
+    return (base / STARTUP_VBS_NAME) if base is not None else None
+
+
+def _create_startup_shortcut(lnk: Path, pyw: str, script: str) -> bool:
+    """Crea un acceso directo .lnk en Inicio (compatible con Win11 24H2+ sin VBScript)."""
+    if os.name != "nt":
+        return False
+    ps_script = (
+        "$sh = New-Object -ComObject WScript.Shell; "
+        "$sc = $sh.CreateShortcut($env:ZS_LNK_PATH); "
+        "$sc.TargetPath = $env:ZS_LNK_TARGET; "
+        "$sc.Arguments = $env:ZS_LNK_ARGS; "
+        "$sc.WorkingDirectory = $env:ZS_LNK_WORKDIR; "
+        "$sc.WindowStyle = 7; "
+        "$sc.Description = 'ZeroScript Vigilante de Cambios'; "
+        "$sc.Save()"
+    )
+    env = os.environ.copy()
+    env["ZS_LNK_PATH"] = str(lnk)
+    env["ZS_LNK_TARGET"] = pyw
+    env["ZS_LNK_ARGS"] = f'"{script}" run'
+    env["ZS_LNK_WORKDIR"] = str(PROJECT_ROOT)
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return res.returncode == 0 and lnk.exists()
+    except Exception:
+        return False
 
 
 def cmd_ensure() -> int:
     """Si es una PC nueva (sin lanzador en Inicio), lo instala y lo arranca.
     Si la PC ya lo tiene instalado en Inicio, no reinstala ni modifica nada."""
+    lnk = _startup_lnk_path()
     vbs = _startup_vbs_path()
-    if vbs is not None and vbs.exists():
-        print(f"[vigilante] PC ya cuenta con el vigilante instalado ({vbs.name}); no se reinstala.")
-        return 0
-    if vbs is not None:
+    for existing in (lnk, vbs):
+        if existing is not None and existing.exists():
+            print(f"[vigilante] PC ya cuenta con el vigilante instalado ({existing.name}); no se reinstala.")
+            return 0
+    if lnk is not None:
         try:
-            vbs.parent.mkdir(parents=True, exist_ok=True)
+            lnk.parent.mkdir(parents=True, exist_ok=True)
             pyw = _pythonw()
             script = str(Path(__file__).resolve())
-            content = (
-                'Set sh = CreateObject("WScript.Shell")\r\n'
-                f'sh.Run """{pyw}"" ""{script}"" run", 0, False\r\n'
-            )
-            vbs.write_text(content, encoding="utf-8")
-            print(f"[vigilante] Nueva PC detectada: autoarranque instalado en {vbs}")
+            if _create_startup_shortcut(lnk, pyw, script):
+                print(f"[vigilante] Nueva PC detectada: autoarranque instalado en {lnk}")
+            elif vbs is not None:
+                content = (
+                    'Set sh = CreateObject("WScript.Shell")\r\n'
+                    f'sh.Run """{pyw}"" ""{script}"" run", 0, False\r\n'
+                )
+                vbs.write_text(content, encoding="utf-8")
+                print(f"[vigilante] Nueva PC detectada: autoarranque instalado en {vbs}")
         except Exception as exc:
             print(f"[vigilante] Aviso: no se pudo registrar en Inicio: {exc}", file=sys.stderr)
     return cmd_start()

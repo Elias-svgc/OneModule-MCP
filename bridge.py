@@ -273,11 +273,35 @@ def _port_owner(port):
     """(pid, name, path) of the process LISTENING on `port`, or None. Win32 only."""
     if sys.platform != "win32":
         return None
-    # BOTH stacks: "-p TCP" alone is IPv4-only, and a squatter listening on
-    # [::1]:<port> (IPv6 loopback) was then completely invisible to this probe
-    # even while Get-NetTCPConnection showed it plainly (the likely reason the
-    # boot-time squatter check stayed silent on a machine where ropilot
-    # provably held the port - see the 2026-07-13 live report).
+    # Prefer Get-NetTCPConnection (locale-independent, covers IPv4 + IPv6 in one
+    # call on Windows 10/11) and resolve PID + Name + Path in a single PowerShell
+    # invocation.
+    try:
+        ps_cmd = (
+            f"$c = Get-NetTCPConnection -LocalPort {int(port)} -State Listen "
+            "-ErrorAction SilentlyContinue | Select-Object -First 1; "
+            "if ($c) { "
+            "$p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue; "
+            "$c.OwningProcess; "
+            "if ($p) { $p.Name } else { '?' }; "
+            "if ($p -and $p.Path) { $p.Path } else { '' } }"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=8,
+        )
+        if res.returncode == 0:
+            lines = [l.strip() for l in (res.stdout or "").splitlines()]
+            if lines and lines[0].isdigit():
+                pid = lines[0]
+                name = lines[1] if len(lines) > 1 and lines[1] else "?"
+                path = lines[2] if len(lines) > 2 else ""
+                return (pid, name, path)
+    except Exception:
+        pass
+    # Fallback to netstat across BOTH stacks (IPv4 + IPv6), matching English and
+    # common localized LISTENING labels on Windows.
     out = ""
     for proto in ("TCP", "TCPv6"):
         try:
@@ -291,11 +315,11 @@ def _port_owner(port):
     if not out:
         return None
     pid = None
-    # v4 lines end the local address in ":<port>", v6 in "]:<port>" - matching
-    # on the ":<port> " suffix (with the column gap) covers both shapes.
     needle = f":{port} "
+    listen_tokens = ("LISTENING", "ESCUCHANDO", "ABH", "ECOUTE", "OUVINDO")
     for line in out.splitlines():
-        if "LISTENING" in line and needle in line:
+        upper = line.upper()
+        if needle in line and any(tok in upper for tok in listen_tokens):
             parts = line.split()
             if parts and parts[-1].isdigit():
                 pid = parts[-1]
@@ -305,7 +329,7 @@ def _port_owner(port):
     name, path = "?", ""
     try:
         ps = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
              f"$p=Get-Process -Id {pid} -ErrorAction SilentlyContinue; "
              f"if($p){{$p.Name; $p.Path}}"],
             capture_output=True, text=True, encoding="utf-8", errors="replace",

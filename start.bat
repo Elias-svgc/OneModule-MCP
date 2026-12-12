@@ -6,6 +6,8 @@ title ZeroScript Bridge
 cd /d "%~dp0"
 
 set "ROOT=%~dp0"
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 if not defined ZS_BRIDGE_PORT set "ZS_BRIDGE_PORT=17613"
 if not defined CHAT_LOCAL_PORT set "CHAT_LOCAL_PORT=8765"
 
@@ -146,14 +148,12 @@ echo.
 echo   [3/3] Iniciando bridge ^(puerto %ZS_BRIDGE_PORT%^)...
 
 set "OLDPID="
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":%ZS_BRIDGE_PORT% " ^| findstr LISTENING 2^>nul') do (
-    set "OLDPID=%%a"
-)
+call :find_port_pid %ZS_BRIDGE_PORT% OLDPID
 if not defined OLDPID goto :port_free
 
 REM Comprobar que el proceso en el puerto realmente es bridge.py antes de cerrarlo
 set "IS_BRIDGE=0"
-for /f "usebackq tokens=*" %%C in (`powershell -NoProfile -Command "$f='ProcessId='+$env:OLDPID; $p=Get-CimInstance Win32_Process -Filter $f -EA 0; $p.CommandLine -like '*bridge.py*'" 2^>nul`) do (
+for /f "usebackq tokens=*" %%C in (`powershell -NoProfile -NonInteractive -Command "$f='ProcessId='+$env:OLDPID; $p=Get-CimInstance Win32_Process -Filter $f -EA 0; $p.CommandLine -like '*bridge.py*'" 2^>nul`) do (
     if /i "%%C"=="True" set "IS_BRIDGE=1"
 )
 if "%IS_BRIDGE%"=="0" goto :port_other_app
@@ -163,9 +163,7 @@ call :log "Killing previous bridge instance - pid !OLDPID! - port %ZS_BRIDGE_POR
 taskkill /F /T /PID !OLDPID! >nul 2>nul
 ping -n 2 127.0.0.1 >nul 2>nul
 set "STILLTHERE="
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":%ZS_BRIDGE_PORT% " ^| findstr LISTENING 2^>nul') do (
-    set "STILLTHERE=%%a"
-)
+call :find_port_pid %ZS_BRIDGE_PORT% STILLTHERE
 if defined STILLTHERE (
     echo   AVISO: el puerto %ZS_BRIDGE_PORT% sigue ocupado por pid !STILLTHERE!.
     call :log "WARNING: port %ZS_BRIDGE_PORT% still held by pid !STILLTHERE! after taskkill."
@@ -282,6 +280,21 @@ if not exist "%CAND_PATH%" exit /b 1
 set "PY_EXE=%CAND_PATH%"
 exit /b 0
 
+:find_port_pid
+set "_FP_PORT=%~1"
+set "_FP_VAR=%~2"
+set "_FP_PID="
+for /f "usebackq tokens=*" %%P in (`powershell -NoProfile -NonInteractive -Command "$c = Get-NetTCPConnection -LocalPort %_FP_PORT% -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $c.OwningProcess }" 2^>nul`) do (
+    if not defined _FP_PID set "_FP_PID=%%P"
+)
+if not defined _FP_PID (
+    for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":%_FP_PORT% " ^| findstr /i "LISTENING ESCUCHANDO" 2^>nul') do (
+        if not defined _FP_PID set "_FP_PID=%%a"
+    )
+)
+set "%_FP_VAR%=%_FP_PID%"
+exit /b 0
+
 :log
 >>"%LOGFILE%" 2>nul echo(%~1
 exit /b 0
@@ -328,11 +341,18 @@ if not exist "%ROOT%vigilante_cambios.py" (
     call :log "Vigilante: vigilante_cambios.py not found."
     exit /b 0
 )
-set "VIG_STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\ZeroScript_Vigilante_Cambios.vbs"
-if defined ZS_VIGILANTE_STARTUP_DIR set "VIG_STARTUP=%ZS_VIGILANTE_STARTUP_DIR%\ZeroScript_Vigilante_Cambios.vbs"
-if exist "!VIG_STARTUP!" (
+set "VIG_STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+if defined ZS_VIGILANTE_STARTUP_DIR set "VIG_STARTUP_DIR=%ZS_VIGILANTE_STARTUP_DIR%"
+set "VIG_STARTUP_LNK=%VIG_STARTUP_DIR%\ZeroScript_Vigilante_Cambios.lnk"
+set "VIG_STARTUP_VBS=%VIG_STARTUP_DIR%\ZeroScript_Vigilante_Cambios.vbs"
+if exist "!VIG_STARTUP_LNK!" (
     echo         Vigilante: PC ya tiene el vigilante instalado ^(no se reinstala^).
-    call :log "Vigilante: already installed on this PC (!VIG_STARTUP!); skipping auto-install."
+    call :log "Vigilante: already installed on this PC (!VIG_STARTUP_LNK!); skipping auto-install."
+    exit /b 0
+)
+if exist "!VIG_STARTUP_VBS!" (
+    echo         Vigilante: PC ya tiene el vigilante instalado ^(no se reinstala^).
+    call :log "Vigilante: already installed on this PC (!VIG_STARTUP_VBS!); skipping auto-install."
     exit /b 0
 )
 echo         Vigilante: nueva PC detectada; instalando en Inicio y arrancando...

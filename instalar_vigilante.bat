@@ -1,9 +1,12 @@
 @echo off
 setlocal EnableDelayedExpansion
+chcp 65001 >nul
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 
 rem ============================================================
 rem Instala el vigilante de cambios en el ARRANQUE de Windows.
-rem - Usa la carpeta Inicio del usuario (no requiere admin).
+rem - Usa un acceso directo .lnk en Inicio (no requiere admin ni VBScript).
 rem - Se ejecuta al iniciar sesion, sin ventana (pythonw.exe).
 rem - Logs en: <proyecto>\logs\registro_cambios\cambios_YYYY-WWW.log (semanal)
 rem
@@ -14,6 +17,8 @@ rem ============================================================
 set "PROJECT_DIR=%~dp0"
 set "SCRIPT=%PROJECT_DIR%vigilante_cambios.py"
 set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+if defined ZS_VIGILANTE_STARTUP_DIR set "STARTUP_DIR=%ZS_VIGILANTE_STARTUP_DIR%"
+set "LNK=%STARTUP_DIR%\ZeroScript_Vigilante_Cambios.lnk"
 set "VBS=%STARTUP_DIR%\ZeroScript_Vigilante_Cambios.vbs"
 set "PYTHON_EXE="
 set "PYTHONW_EXE="
@@ -59,7 +64,7 @@ echo Python:  %PYTHON_EXE%
 echo Pythonw: %PYTHONW_EXE%
 echo Proyecto: %PROJECT_DIR%
 echo Script:   %SCRIPT%
-echo Inicio:   %VBS%
+echo Inicio:   %LNK%
 
 rem Verificar e instalar watchdog
 "%PYTHON_EXE%" -c "import watchdog" >nul 2>nul
@@ -73,20 +78,30 @@ if errorlevel 1 (
   )
 )
 
-rem Crear el lanzador oculto en la carpeta Inicio
+rem Crear acceso directo .lnk en la carpeta Inicio (sin depender de VBScript en Win11 24H2+)
 if not exist "%STARTUP_DIR%" (
   echo ERROR: No existe la carpeta Inicio: %STARTUP_DIR%
   pause
   exit /b 1
 )
 
-> "%VBS%" echo Set sh = CreateObject("WScript.Shell")
->> "%VBS%" echo sh.Run """%PYTHONW_EXE%"" ""%SCRIPT%"" run", 0, False
+set "ZS_LNK_PATH=%LNK%"
+set "ZS_LNK_TARGET=%PYTHONW_EXE%"
+set "ZS_LNK_ARGS="%SCRIPT%" run"
+set "ZS_LNK_WORKDIR=%PROJECT_DIR%"
+powershell -NoProfile -NonInteractive -Command "$sh = New-Object -ComObject WScript.Shell; $sc = $sh.CreateShortcut($env:ZS_LNK_PATH); $sc.TargetPath = $env:ZS_LNK_TARGET; $sc.Arguments = $env:ZS_LNK_ARGS; $sc.WorkingDirectory = $env:ZS_LNK_WORKDIR; $sc.WindowStyle = 7; $sc.Description = 'ZeroScript Vigilante de Cambios'; $sc.Save()" >nul 2>nul
 
-if not exist "%VBS%" (
-  echo ERROR: No se pudo crear %VBS%
-  pause
-  exit /b 1
+if exist "%LNK%" (
+  if exist "%VBS%" del /f /q "%VBS%" >nul 2>nul
+) else (
+  rem Respaldo solo si fallo la creacion del acceso directo .lnk
+  > "%VBS%" echo Set sh = CreateObject("WScript.Shell")
+  >> "%VBS%" echo sh.Run """%PYTHONW_EXE%"" ""%SCRIPT%"" run", 0, False
+  if not exist "%VBS%" (
+    echo ERROR: No se pudo crear %LNK% ni %VBS%
+    pause
+    exit /b 1
+  )
 )
 
 echo.

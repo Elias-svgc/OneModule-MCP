@@ -8,18 +8,15 @@ rem This wrapper also logs every invocation (timestamp, args, python, exit code)
 set "SCRIPT=%~dp0pc_agent_mcp.py"
 set "PYTHON_CMD="
 set "LOG_DIR=%~dp0logs"
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 
-rem Get consistent timestamp for log filename (YYYYMMDD) - fallback if wmic is absent (Win11 24H2+)
+rem Get consistent timestamp (YYYYMMDD) via PowerShell (Win11 24H2+ has no wmic)
 set "LOG_DATE="
-for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value 2^>nul') do set "LOG_DATE=%%I"
-if defined LOG_DATE (
-  set "TS=!LOG_DATE:~0,4!-!LOG_DATE:~4,2!-!LOG_DATE:~6,2! !LOG_DATE:~8,2!:!LOG_DATE:~10,2!:!LOG_DATE:~12,2!"
-  set "LOG_DATE=!LOG_DATE:~0,4!!LOG_DATE:~4,2!!LOG_DATE:~6,2!"
-) else (
-  for /f "tokens=1,2 delims=|" %%A in ('powershell -NoProfile -Command "Get-Date -Format 'yyyyMMdd|yyyy-MM-dd HH:mm:ss'" 2^>nul') do (
-    set "LOG_DATE=%%A"
-    set "TS=%%B"
-  )
+set "TS="
+for /f "tokens=1,2 delims=|" %%A in ('powershell -NoProfile -NonInteractive -Command "Get-Date -Format 'yyyyMMdd|yyyy-MM-dd HH:mm:ss'" 2^>nul') do (
+  set "LOG_DATE=%%A"
+  set "TS=%%B"
 )
 if not defined LOG_DATE set "LOG_DATE=unknown"
 if not defined TS set "TS=%DATE% %TIME%"
@@ -88,12 +85,8 @@ set "EXIT_CODE=%ERRORLEVEL%"
 
 rem Log completion with exit code
 set "TS_END="
-for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value 2^>nul') do set "TS_END=%%I"
-if defined TS_END (
-  set "TS_END=!TS_END:~0,4!-!TS_END:~4,2!-!TS_END:~6,2! !TS_END:~8,2!:!TS_END:~10,2!:!TS_END:~12,2!"
-) else (
-  set "TS_END=%DATE% %TIME%"
-)
+for /f "tokens=*" %%I in ('powershell -NoProfile -NonInteractive -Command "Get-Date -Format 'yyyy-MM-dd HH:mm:ss'" 2^>nul') do set "TS_END=%%I"
+if not defined TS_END set "TS_END=%DATE% %TIME%"
 echo [pc-agent] !TS_END! EXIT code=%EXIT_CODE% 1>&2
 echo !TS_END! ^| EXIT ^| code=%EXIT_CODE% >> "%LOG_FILE%" 2>nul
 
