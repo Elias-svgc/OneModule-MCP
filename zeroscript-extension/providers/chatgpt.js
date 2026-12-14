@@ -1055,11 +1055,11 @@ const ZSProvider = (() => {
   // catches a stray inline one). React re-creates these nodes on every token, so
   // - like Gemini - we also mark the .markdown container with .zs-cmd-mask; the
   // overlay.css rule keeps every recreated <pre> hidden with no flash.
-  const CMD_SHAPE = /"(?:command|tool)"\s*:\s*"|###\s*mcp_tool\s*###/i;
+  const CMD_SHAPE = /"(?:command|tool)"\s*:\s*"|###\s*lua|###\s*mcp_tool\s*###/i;
   // Marker pair, for the UNFENCED case below. Kept separate from CMD_SHAPE so the
   // opener test can't also match the closer.
-  const CMD_OPEN = /###\s*MCP_TOOL\s*###/i;
-  const CMD_CLOSE = /###\s*END_MCP_TOOL\s*###/i;
+  const CMD_OPEN = /###\s*(?:LUA(?:\s*[:\-_ ]\s*(?:edit|client|server))?|MCP_TOOL)\s*###/i;
+  const CMD_CLOSE = /###\s*END[_\- ]?(?:LUA|MCP_TOOL)\s*###/i;
 
   function findToolBlockSpot(item /*, chip */) {
     const { nodes: replies } = replyContainers(item);

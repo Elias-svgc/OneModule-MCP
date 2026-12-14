@@ -84,3 +84,11 @@ ok("no dsml false positive on prose",
    !ZSParse.DSML_RE.test("I considered the DSML invoke and parameter tags, but used JSON instead."));
 ok("no dsml false positive on a real command",
    !ZSParse.DSML_RE.test('{"command": "pc_read", "params": {"path": "x"}}'));
+
+// ── Roblox: bloques ###LUA### ──
+const lua = ZSParse.parseToolCalls('###LUA###\nlocal s = "a}b"\nreturn s\n###END_LUA###');
+ok("lua block -> execute_luau Edit", lua.length === 1 && lua[0].tool === "execute_luau" && lua[0].arguments.datamodel_type === "Edit" && lua[0].arguments.code === 'local s = "a}b"\nreturn s');
+const luaSrv = ZSParse.parseToolCalls("###LUA:Server###\nreturn 1\n###END_LUA###");
+ok("lua datamodel suffix", luaSrv[0].arguments.datamodel_type === "Server" && luaSrv[0].arguments.code === "return 1");
+ok("open lua block detected", ZSParse.hasOpenToolBlock("###LUA###\nreturn 1") === true);
+ok("lua is a command shape", ZSParse.hasCommandShape("###LUA###\nreturn 1\n###END_LUA###") === true);

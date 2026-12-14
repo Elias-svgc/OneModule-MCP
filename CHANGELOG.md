@@ -2,6 +2,18 @@
 
 All notable changes to ZeroScript Modify are documented here.
 
+## [Sin publicar] - 2026-12-14
+
+### Added — soporte de Roblox Studio (servidor `roblox` como addon)
+- `bridge.py`: completa `studio_id` y `datamodel_type`, recuerda el Studio elegido por pestaña y convierte `isError` de StudioMCP en error.
+- Extensión: bloques `###LUA###` (`:Server` / `:Client`), guía de Roblox dentro de `list_commands {"server":"roblox"}`, aviso de Studio desconectado y ocultado de los bloques en todos los proveedores.
+- `tests/test_roblox.py` y casos nuevos en `test-parser.js`.
+- Agente de PC: `pc_screenshot` (Windows, sin librerias extra). Pide permiso con una ventana en cada captura; desactivable con `allow_screenshot` y apagada en los perfiles restringidos.
+- No se portó la limpieza de procesos `StudioMCP.exe` del original: mataría el proxy de otros clientes MCP.
+
+### Changed — permisos fuera de la carpeta
+- `pc_agent_mcp.py`: `pc_shell` detecta más formas de salir de la carpeta designada (rutas en argumentos, variables de entorno y rutas construidas al vuelo) y pide permiso. Pruebas en `tests/test_outside_prompt.py`.
+
 ## [0.3.0-beta] - 2026-11-23
 
 ### Added — coordinación horizontal, aislamiento web y paso a Beta

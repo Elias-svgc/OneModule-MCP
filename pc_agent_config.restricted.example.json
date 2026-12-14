@@ -5,6 +5,7 @@
   "prompt_outside_workspace": false,
   "allow_shell": false,
   "allow_write": false,
+  "allow_screenshot": false,
   "shell_timeout_ms": 120000,
   "max_read_bytes": 2000000,
   "max_output_chars": 40000,

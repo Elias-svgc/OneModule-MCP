@@ -30,6 +30,7 @@
 #    workspace                 root for relative paths (default: user home)
 #    allow_outside_workspace   true = absolute paths outside workspace allowed
 #    allow_shell               false = pc_shell refuses to run
+#    allow_screenshot          false = pc_screenshot refuses to run
 #    shell_timeout_ms          default command time (each call may request up to 600000)
 #    max_read_bytes            maximum file size read as text
 #    max_output_chars          maximum tool output returned to the model
@@ -133,6 +134,7 @@ DEFAULTS: dict[str, Any] = {
     "prompt_outside_workspace": True,
     "allow_shell": False,
     "allow_write": True,
+    "allow_screenshot": True,
     "shell_timeout_ms": 120000,
     "max_read_bytes": 2_000_000,
     "max_output_chars": 40_000,
@@ -209,6 +211,21 @@ TOOLS: list[dict[str, Any]] = [
                 "max_dim": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Optional max width/height in pixels to downscale the returned copy."},
             },
             "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_screenshot",
+        "description": "Take a screenshot of the user's screen (Windows) and return it as an image. A Yes/No window asks the user EVERY time; nothing is captured unless they accept. Use it only when the task needs to see the screen.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reason": {"type": "string", "description": "Short reason, shown to the user in the permission window."},
+                "all_monitors": {"type": "boolean", "description": "Capture every monitor instead of only the primary one."},
+                "delay_seconds": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Wait after they accept, before capturing (default 2)."},
+                "max_dim": {"type": "integer", "minimum": 640, "maximum": 4096, "description": "Longest side of the returned image in pixels (default 1600)."},
+            },
+            "required": ["reason"],
             "additionalProperties": False,
         },
     },
@@ -352,6 +369,7 @@ _TOOL_TITLES = {
     "pc_list": "List directory",
     "pc_read": "Read file",
     "pc_read_image": "Read image file",
+    "pc_screenshot": "Take screenshot",
     "pc_write": "Write file",
     "pc_edit": "Edit file",
     "pc_glob": "Find files",
@@ -366,7 +384,7 @@ _READ_ONLY_TOOLS = {"pc_system_info", "pc_list", "pc_read", "pc_read_image", "pc
 # msg_inbox and msg_wait change the read flags, so they are not read-only, but
 # they never delete or overwrite user content. Keep destructiveHint false so
 # clients do not warn as much as they do for writes and shell commands.
-_NON_DESTRUCTIVE_MUTATING_TOOLS = {"msg_inbox", "msg_wait"}
+_NON_DESTRUCTIVE_MUTATING_TOOLS = {"msg_inbox", "msg_wait", "pc_screenshot"}
 for _tool in TOOLS:
     _tool["title"] = _TOOL_TITLES.get(_tool["name"], _tool["name"])
     if _tool["name"] in _READ_ONLY_TOOLS:
@@ -448,6 +466,10 @@ def load_config() -> dict[str, Any]:
     cfg["allow_write"] = _env_bool(
         "ZS_PC_ALLOW_WRITE",
         bool(cfg.get("allow_write", DEFAULTS["allow_write"])),
+    )
+    cfg["allow_screenshot"] = _env_bool(
+        "ZS_PC_ALLOW_SCREENSHOT",
+        bool(cfg.get("allow_screenshot", DEFAULTS["allow_screenshot"])),
     )
     env_timeout = os.environ.get("ZS_PC_SHELL_TIMEOUT_MS", "").strip()
     if env_timeout:
@@ -868,6 +890,7 @@ def tool_system_info() -> str:
         "prompt_outside_workspace": CFG["prompt_outside_workspace"],
         "allow_shell": CFG["allow_shell"],
         "allow_write": CFG["allow_write"],
+        "allow_screenshot": CFG["allow_screenshot"],
         "shell": "PowerShell" if os.name == "nt" else "bash",
         "drives": drives,
         "workspace_top_level": top_level,
@@ -1407,6 +1430,163 @@ def tool_read_image(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ── Screenshot (Windows, standard library only) ──────────────────────────
+SCREENSHOT_PROMPT_TIMEOUT_S = 60
+
+
+def _ask_user_screenshot_permission(reason: str, scope: str, delay: int) -> bool:
+    """Ask on the desktop before EVERY capture. No answer in time means No."""
+    if os.environ.get("ZS_PC_OUTSIDE_PROMPT_MODE", "").strip().lower() == "deny":
+        return False
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        ask = ctypes.WinDLL("user32", use_last_error=True).MessageBoxTimeoutW
+        ask.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                        wintypes.UINT, wintypes.WORD, wintypes.DWORD]
+        ask.restype = ctypes.c_int
+        agent = CFG.get("agent_name") or DEFAULT_AGENT_NAME
+        msg = (
+            f"La IA '{agent}' quiere tomar una captura de {scope}.\n\n"
+            f"Motivo que dice: {reason or 'no indicado'}\n\n"
+            "La imagen se enviara a la web o aplicacion de esa IA, con todo lo que este visible.\n"
+            f"Se toma {delay} s despues de aceptar. Sin respuesta en "
+            f"{SCREENSHOT_PROMPT_TIMEOUT_S} s cuenta como No.\n\n"
+            "¿Autorizas ESTA captura?"
+        )
+        # Yes/No | warning icon | "No" by default | topmost | foreground
+        flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000
+        answer = ask(None, msg, "ZeroScript - Captura de pantalla", flags, 0,
+                     SCREENSHOT_PROMPT_TIMEOUT_S * 1000)
+        return answer == 6  # IDYES
+    except Exception as exc:
+        log(f"screenshot permission dialog failed: {exc}")
+        return False
+
+
+def _capture_screen_bgra(all_monitors: bool, max_dim: int) -> tuple[int, int, bytes]:
+    """Grab the screen with GDI, downscaled so the longest side is <= max_dim."""
+    import ctypes
+    from ctypes import wintypes
+
+    class BITMAPINFO(ctypes.Structure):
+        _fields_ = [
+            ("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+            ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+            ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
+            ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD),
+            ("biClrImportant", wintypes.DWORD), ("bmiColors", wintypes.DWORD * 3),
+        ]
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+
+    def proto(fn, restype, *argtypes):
+        fn.restype, fn.argtypes = restype, list(argtypes)
+        return fn
+
+    H, I = wintypes.HANDLE, ctypes.c_int
+    get_metric = proto(user32.GetSystemMetrics, I, I)
+    get_dc = proto(user32.GetDC, H, H)
+    release_dc = proto(user32.ReleaseDC, I, H, H)
+    create_dc = proto(gdi32.CreateCompatibleDC, H, H)
+    create_bmp = proto(gdi32.CreateCompatibleBitmap, H, H, I, I)
+    select = proto(gdi32.SelectObject, H, H, H)
+    set_mode = proto(gdi32.SetStretchBltMode, I, H, I)
+    brush_org = proto(gdi32.SetBrushOrgEx, wintypes.BOOL, H, I, I, ctypes.c_void_p)
+    stretch = proto(gdi32.StretchBlt, wintypes.BOOL, H, I, I, I, I, H, I, I, I, I, wintypes.DWORD)
+    get_bits = proto(gdi32.GetDIBits, I, H, H, wintypes.UINT, wintypes.UINT,
+                     ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT)
+    delete_obj = proto(gdi32.DeleteObject, wintypes.BOOL, H)
+    delete_dc = proto(gdi32.DeleteDC, wintypes.BOOL, H)
+
+    # Real pixels on scaled displays, for this thread only.
+    set_dpi = getattr(user32, "SetThreadDpiAwarenessContext", None)
+    old_dpi = None
+    if set_dpi is not None:
+        proto(set_dpi, ctypes.c_void_p, ctypes.c_void_p)
+        old_dpi = set_dpi(ctypes.c_void_p(-4))
+    try:
+        if all_monitors:
+            x, y, w, h = (get_metric(i) for i in (76, 77, 78, 79))
+        else:
+            x, y, w, h = 0, 0, get_metric(0), get_metric(1)
+        scale = min(1.0, max_dim / max(w, h, 1))
+        tw, th = max(1, round(w * scale)), max(1, round(h * scale))
+        screen = get_dc(None)
+        mem = create_dc(screen)
+        bmp = create_bmp(screen, tw, th)
+        try:
+            previous = select(mem, bmp)
+            set_mode(mem, 4)  # HALFTONE: smooth downscaling
+            brush_org(mem, 0, 0, None)
+            copied = stretch(mem, 0, 0, tw, th, screen, x, y, w, h, 0x00CC0020 | 0x40000000)
+            select(mem, previous)
+            buf = ctypes.create_string_buffer(tw * th * 4)
+            info = BITMAPINFO(biSize=40, biWidth=tw, biHeight=-th, biPlanes=1, biBitCount=32)
+            if not copied or get_bits(mem, bmp, 0, th, buf, ctypes.byref(info), 0) != th:
+                raise OSError("Windows could not capture the screen (is the session locked?)")
+        finally:
+            delete_obj(bmp)
+            delete_dc(mem)
+            release_dc(None, screen)
+    finally:
+        if old_dpi:
+            set_dpi(old_dpi)
+    return tw, th, buf.raw
+
+
+def _png_from_bgra(width: int, height: int, bgra: bytes) -> bytes:
+    import struct
+    import zlib
+
+    rgb = bytearray(width * height * 3)
+    rgb[0::3], rgb[1::3], rgb[2::3] = bgra[2::4], bgra[1::4], bgra[0::4]
+    stride = width * 3
+    rows = b"".join(b"\x00" + bytes(rgb[i:i + stride]) for i in range(0, len(rgb), stride))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 6))
+            + chunk(b"IEND", b""))
+
+
+def tool_screenshot(args: dict[str, Any]) -> dict[str, Any]:
+    if not CFG["allow_screenshot"]:
+        raise PermissionError(
+            "pc_screenshot is disabled by allow_screenshot=false in pc_agent_config.json")
+    if os.name != "nt":
+        raise ValueError("pc_screenshot is only available on Windows")
+    reason = " ".join(str(args.get("reason") or "").split())[:200]
+    all_monitors = args.get("all_monitors") is True
+    max_dim = min(max(int(args.get("max_dim") or 1600), 640), 4096)
+    delay = min(max(int(args.get("delay_seconds") or 2), 1), 10)
+    scope = "TODAS tus pantallas" if all_monitors else "tu pantalla principal"
+    if not _ask_user_screenshot_permission(reason, scope, delay):
+        raise PermissionError(
+            "the user did not authorize the screenshot (answered No or did not answer). "
+            "Nothing was captured. Do not retry unless they ask.")
+    time.sleep(delay)  # lets the dialog disappear and the user switch windows
+    width, height, bgra = _capture_screen_bgra(all_monitors, max_dim)
+    data = _png_from_bgra(width, height, bgra)
+    if len(data) > _MAX_IMAGE_BYTES:
+        raise ValueError(f"screenshot is too large ({len(data):,} bytes); pass a smaller max_dim")
+    caption = f"Screenshot ({width}x{height}, image/png, {len(data):,} bytes)"
+    return {
+        "_mcp_content": [
+            {"type": "text", "text": caption},
+            {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"},
+        ],
+        "_summary": caption,
+    }
+
+
 def tool_write(args: dict[str, Any]) -> str:
     if not CFG["allow_write"]:
         raise PermissionError(
@@ -1744,6 +1924,63 @@ _OUTSIDE_ENV_RE = re.compile(
 )
 
 
+_ANY_ENV_RE = re.compile(
+    r'\$env:([A-Za-z_][A-Za-z0-9_]*)|\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}|%([A-Za-z_][A-Za-z0-9_]*)%',
+    flags=re.IGNORECASE,
+)
+_SHELL_TOKEN_RE = re.compile(r'"([^"\r\n]*)"|\'([^\'\r\n]*)\'|([^\s"\'`;|><(),{}]+)')
+_DOTDOT_SEGMENT_RE = re.compile(r'(?:^|[\\/])\.\.(?:$|[\\/])')
+_LEADING_PWD_RE = re.compile(r'^\$\{?pwd\}?(?![A-Za-z0-9_])', flags=re.IGNORECASE)
+_LEADING_VAR_RE = re.compile(r'^(?:\$\{?[A-Za-z_][A-Za-z0-9_:]*\}?|%[A-Za-z_][A-Za-z0-9_]*%)')
+_CHDIR_ROOT_RE = re.compile(
+    r'(?:^|[\s;&|(])(?:cd|chdir|set-location|sl|pushd)\s+(?:-(?:literal)?path\s+)?["\']?[\\/](?![A-Za-z](?:\s|$))',
+    flags=re.IGNORECASE,
+)
+_DYNAMIC_SHELL_RE = re.compile(
+    r'\[(?:System\.)?Environment\]::(?:GetFolderPath|GetEnvironmentVariables?|SystemDirectory|CurrentDirectory)'
+    r'|\bFromBase64String\b'
+    r'|(?<![\w$-])(?:Invoke-Expression|iex)(?![\w-])'
+    r'|(?<![\w-])-(?:e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{16,}',
+    flags=re.IGNORECASE,
+)
+_NULL_DEVICES = {"/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/tty"}
+_REGEX_CHARS = set("()[]{}|*+?^$")
+
+
+def _shell_token_outside_reason(tok: str, cwd: Path, quoted: bool) -> str | None:
+    """Analiza un token del comando: rutas con '..' o con raiz de unidad que salen de la carpeta designada."""
+    # Subidas con '..' en cualquier posicion (.\..\x, sub\..\..\x, $pwd\..\x): se resuelven contra el cwd.
+    if _DOTDOT_SEGMENT_RE.search(tok):
+        base = tok
+        pwd = _LEADING_PWD_RE.match(base)
+        if pwd:
+            base = str(cwd) + base[pwd.end():]
+        elif _LEADING_VAR_RE.match(base):
+            return f"subida de directorio tras una variable ({tok})"
+        try:
+            outside = not _is_inside_workspace(Path(os.path.normpath(os.path.join(str(cwd), base))))
+        except Exception:
+            outside = True
+        if outside:
+            return f"subida de directorio fuera de la carpeta designada ({tok})"
+    # Rutas con raiz pero sin unidad (\Users, /Users/x, \Windows\Temp): apuntan a la raiz del disco actual.
+    if tok[:1] in ("\\", "/") and tok[1:2] not in ("\\", "/"):
+        if tok.lower() in _NULL_DEVICES:
+            return None
+        seg = re.split(r"[\\/]", tok[1:], maxsplit=1)[0]
+        has_more = len(tok) > 1 + len(seg)
+        is_switch = (
+            not seg
+            or (not has_more and (len(seg) <= 2 or (seg.isupper() and len(seg) <= 6)))
+            or ":" in seg
+            or "=" in seg
+        )
+        looks_like_regex = quoted and any(ch in _REGEX_CHARS for ch in tok)
+        if not is_switch and not looks_like_regex:
+            return f"ruta con raiz de unidad fuera de la carpeta designada ({tok})"
+    return None
+
+
 def _shell_outside_workspace_reasons(command: str, cwd: Path) -> list[str]:
     """Detecta si un comando de pc_shell apunta o puede salir fuera de la carpeta designada."""
     reasons: list[str] = []
@@ -1777,6 +2014,41 @@ def _shell_outside_workspace_reasons(command: str, cwd: Path) -> list[str]:
 
     for m in _OUTSIDE_ENV_RE.finditer(command):
         reasons.append(f"variable/ruta del sistema fuera de la carpeta ({m.group(1)})")
+
+    # Rutas con '..' en cualquier posicion o con raiz de unidad (\Users, /Users/x)
+    for m in _SHELL_TOKEN_RE.finditer(command):
+        if m.group(1) is not None:
+            raw_tok, quoted = m.group(1), True
+        elif m.group(2) is not None:
+            raw_tok, quoted = m.group(2), True
+        else:
+            raw_tok, quoted = m.group(3), False
+        tok = (raw_tok or "").strip()
+        if not tok:
+            continue
+        token_reason = _shell_token_outside_reason(tok, cwd, quoted)
+        if token_reason:
+            reasons.append(token_reason)
+
+    if _CHDIR_ROOT_RE.search(command):
+        reasons.append("cambio de directorio a la raiz del disco")
+
+    # Cualquier variable de entorno cuyo valor sea una ruta fuera de la carpeta designada
+    for m in _ANY_ENV_RE.finditer(command):
+        name = m.group(1) or m.group(2) or m.group(3)
+        value = os.environ.get(name, "")
+        if not value or os.pathsep in value or not os.path.isabs(value):
+            continue
+        try:
+            env_outside = not _is_inside_workspace(Path(value))
+        except Exception:
+            env_outside = True
+        if env_outside:
+            reasons.append(f"variable de entorno que apunta fuera de la carpeta ({m.group(0)})")
+
+    # Rutas construidas dinamicamente o comandos codificados: no se pueden analizar
+    if _DYNAMIC_SHELL_RE.search(command):
+        reasons.append("ruta construida dinamicamente o comando codificado (no se puede analizar)")
 
     # Deduplicar conservando el orden
     seen: set[str] = set()
@@ -2273,6 +2545,7 @@ TOOL_HANDLERS = {
     "pc_list": tool_list,
     "pc_read": tool_read,
     "pc_read_image": tool_read_image,
+    "pc_screenshot": tool_screenshot,
     "pc_write": tool_write,
     "pc_edit": tool_edit,
     "pc_glob": tool_glob,

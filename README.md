@@ -2,7 +2,7 @@
 
 Fork **no oficial** de [ZeroScript Free](https://github.com/sebattfg/ZeroScript-Free) orientado a la **colaboración horizontal multi-IA** (sin agente jefe) sobre tu propio PC en Windows.
 
-- **Estado:** Beta (`0.4.0`). Core local probado con suite automatizada en Python y pruebas JS de la extensión. **Core de la extensión portado de ZeroScript 1.5.5 a 1.9.2** (solo PC-agent; sin Roblox/Luau).
+- **Estado:** Beta (`0.4.0`). Core local probado con suite automatizada en Python y pruebas JS de la extensión. **Core de la extensión portado de ZeroScript 1.5.5 a 1.9.2** . El soporte de Roblox Studio volvió como servidor opcional.
 - **Licencia:** GPL-3.0 (heredada del proyecto original).
 - **Alcance:** Windows 10/11 con Python 3.12 embebido portable y extensión Chrome/Edge (MV3).
 
@@ -24,6 +24,27 @@ Fork **no oficial** de [ZeroScript Free](https://github.com/sebattfg/ZeroScript-
    - **Límites del workspace:** `allow_shell: false` y `allow_outside_workspace: false` en el perfil inicial; cualquier intento de escritura o shell fuera de la carpeta designada exige confirmación nativa en Windows (`prompt_outside_workspace`, un solo uso, "No" por defecto).
    - **Concurrencia optimista y lock por archivo:** `pc_read` registra la huella SHA-256 del archivo; `pc_write` y `pc_edit` usan lock `.zs.lock` entre procesos y abortan con error de colisión si otra IA modificó el archivo tras la lectura.
    - **Despertar automático seguro (`despertar.py`):** los CLI se ejecutan bajo `pc_agent_config.restricted.json` (sin escritura ni shell); en modo `window` crea un `.wake_lock_<destino>.lock` temporal que bloquea `pc_write`, `pc_edit` y `pc_shell` en `pc_agent_mcp.py` hasta responder con `msg_reply` al `message_id` exacto (o expirar el TTL).
+
+## Ver la pantalla (`pc_screenshot`)
+
+La IA puede pedir una captura y recibirla como imagen (solo Windows, sin librerías extra). Para abrir una imagen que ya está en disco está `pc_read_image`.
+
+- Cada captura abre una ventana de Sí/No en el escritorio ("No" por defecto; sin respuesta en 60 s cuenta como No).
+- Tras aceptar espera 2 s (ajustable de 1 a 10) y captura el monitor principal o, si se pide, todos.
+- La imagen se envía a la web o aplicación de esa IA con todo lo que esté visible.
+- Se desactiva con `"allow_screenshot": false` en `pc_agent_config.json`; los perfiles restringidos vienen con ella apagada.
+- En la web hace falta un modelo que lea imágenes. En DeepSeek, si muestra pestañas de modelo, elige **Vision**; en ChatGPT la extensión tiene las imágenes desactivadas.
+
+## Roblox Studio (opcional)
+
+- Servidor `roblox` en `config.json` (`launch_studio_mcp.py`). Abre un lugar en Studio y activa el servidor MCP en los ajustes del Assistant.
+- La extensión acepta bloques `###LUA###` (`:Server` / `:Client`); `list_commands {"server":"roblox"}` devuelve la guía y las herramientas.
+- El puente completa `studio_id` y `datamodel_type`; con varios Studio abiertos pide elegir uno y lo recuerda por pestaña.
+- Estado: puente y parser probados en vivo en solo lectura; falta probarlo desde la extensión en el navegador. El indicador de Studio en el popup no está portado.
+
+## Otros motores
+
+En `engines/` hay puentes MCP para Blender, Godot y Unity ([engines/README.md](engines/README.md)) y para SculptGL (`engines/sculptgl_mcp.py`).
 
 ## Instalación rápida (portable)
 
@@ -47,7 +68,7 @@ node zeroscript-extension\test-chatgpt.js
 
 ## Limitaciones conocidas (Beta)
 
-- **Dependencia del DOM en los proveedores web:** las 8 integraciones de `zeroscript-extension/providers/` dependen de la interfaz web de cada proveedor y pueden requerir ajustes si un sitio cambia su DOM.
+- **Dependencia del DOM en los proveedores web:** las 12 integraciones de `zeroscript-extension/providers/` dependen de la interfaz web de cada proveedor y pueden requerir ajustes si un sitio cambia su DOM.
 - **Herramientas nativas fuera de MCP en modo `window`:** el bloqueo `.wake_lock` detiene `pc_write`, `pc_edit` y `pc_shell` dentro de `pc_agent_mcp.py`, pero no puede interceptar herramientas propias internas del IDE o aplicación anfitriona (para aislamiento completo usa destinos `method: "cli"`).
 - **Cuotas gratuitas en `despertar.py`:** el despertar con modelos gratuitos depende de la disponibilidad del proveedor externo.
 - **Entorno objetivo:** diseñado y probado principalmente para Windows 10/11.

@@ -18,7 +18,7 @@ const ZS = (() => {
   const RESEND_MARKER = "⟦ZS-RE⟧";
 
   // ── Tool → visual category (icon + colour theme for the chips) ─────────
-  // Works for the PC agent and for any connected MCP server.
+  // Works for the PC agent and for any connected MCP server (incl. Roblox Studio).
   // Returns one of:
   //   read | edit | shell | screen | generate | tool
   function toolCategory(name) {
@@ -26,8 +26,11 @@ const ZS = (() => {
     if (n === "list_commands" || n === "list_tools" || n === "list_mcp_servers") return "read";
     if (/^(pc_system_info|pc_list|pc_read|pc_read_image|pc_glob|pc_grep)$/.test(n)) return "read";
     if (/^(pc_write|pc_edit)$/.test(n)) return "edit";
+    if (/^(script_read|script_search|script_grep|search_game_tree|inspect_instance|get_studio_state|get_console_output|list_roblox_studios)$/.test(n))
+      return "read";
+    if (/^(execute_luau|multi_edit|insert_asset|store_image)$/.test(n)) return "edit";
     if (n === "pc_shell") return "shell";
-    if (n === "screen_capture") return "screen";
+    if (n === "screen_capture" || n === "pc_screenshot") return "screen";
     if (/^generate_/.test(n)) return "generate";
     return "tool";
   }
@@ -37,17 +40,23 @@ const ZS = (() => {
     // A command-shaped reply that could not be turned into a runnable call.
     // Falls back to the generic "malformed" text for any unrecognised reason.
     parseError: (reason, toolName) => {
+      // ###LUA### is execute_luau-only, so only suggest it for that command.
+      const lua = toolName === "execute_luau" ? " (or use the ###LUA### / ###END_LUA### block)" : "";
       const notes = {
+        luaOpener:
+          "ERROR: you wrote the closing ###END_LUA### marker but not the opening ###LUA### marker, " +
+          "so the Luau block was not detected and did not run. Put ###LUA### immediately BEFORE your " +
+          "code and ###END_LUA### after it. Please retry.",
         malformed:
           "ERROR: a ZeroScript command was detected in your reply but its JSON could not be parsed. " +
           'Rewrite it as a single valid JSON object in plain text, exactly like {"command": "name", "params": {...}}. ' +
           "You may add a short note around it. " +
-          "Please retry.",
+          "Please retry." + lua,
         unclosed:
           "ERROR: your ZeroScript command was cut off before it finished - the JSON object never closed, " +
           "so it could not run. Rewrite the WHOLE command in one " +
           'piece as valid JSON, exactly like {"command": "name", "params": {...}}' +
-          ". Please retry.",
+          ". Please retry." + lua,
         envelope:
           "ERROR: you wrote a command's parameters as a bare JSON object, but without the required " +
           "envelope, so it was not recognised as a command. Wrap them like " +
@@ -93,6 +102,12 @@ const ZS = (() => {
       "machine from here. The bridge and the connected MCP servers are NOT the problem - do not tell the user " +
       "to check them, and do not retry the command, because every retry will fail the same way. " +
       "Tell the user in one short sentence to RELOAD THIS PAGE (F5), then stop and wait.",
+    studioOffline:
+      "ERROR: no Roblox Studio instance is connected to the MCP server, so the command could not " +
+      "run. Roblox Studio is closed, has no place open, or its MCP server option is disabled. This " +
+      "is an environment problem on the user's machine, NOT your mistake. Tell the user in one short " +
+      "sentence to open their place in Roblox Studio and enable the MCP server (Assistant settings). " +
+      "If the task needs Roblox, stop until they confirm; the PC commands keep working.",
     bridgeOffline:
       "ERROR: the local ZeroScript bridge is unreachable, so no command could run. " +
       "This is an environment problem on the user's machine (the bridge is not " +
@@ -166,6 +181,8 @@ A browser extension (ZeroScript) is running inside this page. It watches your re
 
 The PRIMARY server is \`pc\`: the user's own computer, reached through a local bridge. It exposes a small, explicit set of PC tools - inspect the system, list/read/write/edit files, find files by glob, search file contents, and run shell commands. Call \`list_commands\` FIRST for the exact command names and parameters. Other MCP servers may ALSO be connected - you are NOT told about them upfront. So: the MOMENT the user names ANY app/tool/target whose commands you do not have, you MUST run \`list_mcp_servers\` FIRST, before replying - never answer from your own assumptions or prior knowledge about what is or isn't connected. Only after checking may you tell the user something is unsupported. You do not need any special capability yourself - you just write text. The extension does the rest.
 
+ROBLOX STUDIO: when the user asks about Roblox or their game, run {"command": "list_commands", "params": {"server": "roblox"}} before anything else. Its output includes a special format for running Luau and the rules for working in their place.
+
 CRITICAL - technical note, not a restriction: this site's own tools (code interpreter, function calling, connectors, etc.) run in a separate sandbox that has no access to the user's computer or the MCP servers above - so calling them wouldn't reach the user's files at all. ZeroScript commands are different: they are plain JSON typed directly into your normal reply text, which this extension reads and executes against the connected servers. So for anything involving the user's machine, write the JSON below as ordinary text instead of calling a function - that's the only channel that actually reaches their PC. (If the user explicitly asks you to search the web, your own web search still works fine and is unrelated to this.) Internal reasoning (deep-think modes) is fine.
 
 ⚠️ FORMATTING RULE (MANDATORY): every command goes inside a fenced code block (triple backticks). Outside a code block this page renders your text as Markdown - it turns things like file paths into links and mangles the ### markers, silently CORRUPTING the command. Inside a code block it is kept verbatim.
@@ -196,6 +213,7 @@ RULES:
 - ALWAYS read a file with \`pc_read\` before editing it, so \`old_string\` matches byte-for-byte (including indentation). If \`old_string\` occurs more than once, include more surrounding context or set \`replace_all: true\`. Prefer \`pc_edit\` for small changes; \`pc_write\` replaces the WHOLE file.
 - Use \`pc_glob\` to find files by name/pattern and \`pc_grep\` to search contents. Do not read a whole large tree file by file when a search will answer the question.
 - \`pc_shell\` runs PowerShell on Windows and bash on other platforms. It is for commands the dedicated tools cannot do (builds, tests, git, package managers). Avoid interactive commands and long-running servers; pass \`cwd\` when the command must run in a specific folder, and a sensible \`timeout_ms\` for slow builds.
+- \`pc_screenshot\` shows you their screen. Use it only when the task needs it; a window asks them every time. If they refuse, do not retry.
 - SAFETY: \`pc_write\`, \`pc_edit\` and \`pc_shell\` ask the user to confirm in the browser (unless they turned that off for inside-workspace calls). Changes outside the designated folder ALWAYS require explicit user approval. If the user declines, do NOT retry the same call - ask what they want changed. NEVER run destructive or irreversible commands (deleting folders, formatting drives, \`git reset --hard\`, shutdown, registry/system changes, installing global software) unless the user explicitly asked for exactly that.
 - NEVER send the user's private files, credentials, tokens or personal data to any website or third party. Do not read secrets just because they exist; read only what the task needs.
 
@@ -246,12 +264,26 @@ IMPORTANT: Your very first action is to write \`list_commands\` with no params (
   // command in the list_commands output. Keep each note tight and concrete - it
   // costs context on every reminder.
   const TOOL_NOTES = {
+    execute_luau:
+      "Send it as a ###LUA### block, not JSON. Use `return` for output (one value; return a table for several). Never block forever.",
+    multi_edit:
+      "old_string must match the script byte-for-byte (script_read first; watch for curly quotes). It replaces the FIRST match only, so include enough context or set replace_all:true. To create a script set className and use old_string:\"\" in the first edit.",
+    script_read:
+      "target_file is the full dot-path (find it with script_search or script_grep). Returns numbered lines; do not copy the numbers into old_string.",
+    inspect_instance:
+      "Dot path, e.g. 'Workspace.Model.Part'. Use it to read exact property names and values before changing them.",
+    user_keyboard_input:
+      "Only while the game is running (start_stop_play first). actions is an array of objects like {\"action\":\"keyPress\",\"key_code\":\"Return\"}.",
+    user_mouse_input:
+      "Only while the game is running. actions is an array of objects; the first needs x/y or instance_path.",
     pc_system_info:
       "Call it when you need the environment (OS, user, workspace, drives) or recent project changes (compact diffs and authors from the change watcher) before reviewing files; relative paths resolve against the reported workspace.",
     pc_read:
       "Returns LINE|CONTENT lines. The LINE| prefix is only for reference - never copy it into old_string or new_string. Read before pc_edit so old_string matches byte-for-byte. Use offset/limit for large files; binary files are refused.",
     pc_read_image:
       "Read a local image (PNG, JPEG, WebP, GIF, BMP) and return an MCP image block for visual inspection. Optional crop, grid and max_dim require Pillow or OpenCV in the agent runtime.",
+    pc_screenshot:
+      "A Windows window asks the user every time. Give a short reason. If they say No or do not answer, do not retry.",
     pc_write:
       "Creates or replaces the WHOLE file (parent folders are created). Use it for new files or complete rewrites; for small changes prefer pc_edit so the rest of the file stays untouched.",
     pc_edit:
@@ -273,6 +305,42 @@ IMPORTANT: Your very first action is to write \`list_commands\` with no params (
     msg_reply:
       "Replies to a mailbox message by id (increments hops automatically).",
   };
+
+  // ── Roblox Studio guide ──────────────────────────────────────────────
+  // Appended to `list_commands {"server":"roblox"}`, so it only costs context
+  // in sessions that actually use Roblox. `studiosText` is the raw reply of
+  // list_roblox_studios ("" if it could not be obtained).
+  function robloxGuide(studiosText) {
+    let status = "Could not check which Studio instances are open; just try the command.";
+    try {
+      const studios = JSON.parse(studiosText).studios || [];
+      if (!studios.length) {
+        status = "NO Studio is connected right now: tell the user to open their place in Roblox Studio and enable its MCP server before you run any Roblox command.";
+      } else {
+        status = `Studio instances open now: ${studios.map((s) => `${s.name || "?"} (studio_id ${s.id})`).join("; ")}.` +
+          (studios.length > 1
+            ? ' Ask the user which one, then run get_studio_state with that "studio_id" (it is remembered for this tab).'
+            : ' You can omit "studio_id".');
+      }
+    } catch {}
+    return `━━━ ROBLOX STUDIO GUIDE ━━━
+${status}
+
+execute_luau is the ONE exception to the JSON format: never send it as {"command": "execute_luau"}. Write this block inside a fenced code block, with no escaping and no JSON:
+${BT}
+###LUA###
+local n = #workspace:GetChildren()
+return n
+###END_LUA###
+${BT}
+- ###LUA### runs in Edit. While the game is playing use ###LUA:Server### or ###LUA:Client###. Changes made during Play vanish when it stops.
+- Use \`return\` to get output. Never block: always WaitForChild("X", 5) with a timeout.
+- multi_edit, search_game_tree and execute_luau default to "datamodel_type": "Edit"; keyboard/mouse input defaults to "Client" (the game must be running).
+- script_read before multi_edit, so old_string matches exactly.
+- NEVER Destroy, ClearAllChildren or remove scripts beyond exactly what the user asked for. If a deletion could affect more, stop and ask.
+- If the ModuleScript game.ServerStorage.ZeroScript.Memory exists, script_read it before editing the game and keep it updated with durable facts.
+- These commands change the user's place without a confirmation dialog, so do only what was asked.`;
+  }
 
   // A short, clearly-labelled reminder of the available commands, injected under
   // a tool result every so often so the model does not drift from the exact
@@ -304,6 +372,70 @@ IMPORTANT: Your very first action is to write \`list_commands\` with no params (
     );
   }
 
+  // Build a compact, provider-agnostic session handoff prompt for the clipboard.
+  // Designed for free-tier account/AI switching and context/quota walls: keeps
+  // the payload tight so it pastes cleanly into any fresh chat.
+  function buildHandoffPrompt(meta) {
+    const info = meta || {};
+    const provider = String(info.provider || "AI").trim();
+    const reason = String(info.reason || "manual").trim();
+    const url = String(info.url || "").trim();
+    const timestamp = String(info.timestamp || new Date().toISOString().slice(0, 19).replace("T", " "));
+    const lastUserRequest = String(info.lastUserRequest || "").trim();
+    const recentTurns = Array.isArray(info.recentTurns) ? info.recentTurns : [];
+    const recentTools = Array.isArray(info.recentTools) ? info.recentTools : [];
+    const maxChars = Number.isFinite(info.maxChars) ? info.maxChars : 4600;
+
+    const reasonLabels = {
+      context_limit: "context or quota limit reached",
+      too_long: "conversation length limit reached",
+      quota_error: "provider quota/rate limit reached",
+      send_failed: "provider stopped accepting messages",
+      manual: "manual handoff",
+    };
+    const reasonText = reasonLabels[reason] || reason;
+
+    const headerLines = [
+      `[${APP_NAME} Session Handoff]`,
+      `Source: ${provider} (${reasonText}) | Captured: ${timestamp}`,
+    ];
+    if (url) headerLines.push(`URL: ${url}`);
+
+    const instructions = [
+      "Continue this task seamlessly from the previous chat:",
+      "1. Call `pc_system_info` first to inspect the workspace and recent file changes (last 48h diffs).",
+      "2. If `ESTADO_TAREA.md` or `.zeroscript-memory.md` exist at the workspace root, read them before editing files.",
+      "3. Do NOT redo work already completed on disk; resume directly from the pending goal below.",
+    ].join("\n");
+
+    const sections = [headerLines.join("\n"), instructions];
+
+    if (lastUserRequest) {
+      sections.push(`Latest user request:\n${lastUserRequest}`);
+    }
+    if (recentTools.length) {
+      sections.push(`Recent tool actions (most recent last):\n${recentTools.map((t) => `- ${t}`).join("\n")}`);
+    }
+    if (recentTurns.length) {
+      const turnLines = [];
+      for (const turn of recentTurns) {
+        const role = turn && turn.role ? String(turn.role) : "Turn";
+        const text = turn && turn.text ? String(turn.text).trim() : "";
+        if (!text) continue;
+        turnLines.push(`${role}: ${text}`);
+      }
+      if (turnLines.length) {
+        sections.push(`Recent conversation excerpt:\n${turnLines.join("\n\n")}`);
+      }
+    }
+
+    let out = sections.join("\n\n");
+    if (out.length > maxChars) {
+      out = out.slice(0, Math.max(200, maxChars - 36)).trimEnd() + "\n\n[...handoff truncated for brevity]";
+    }
+    return out;
+  }
+
   return {
     APP_NAME,
     SYS_MARKER,
@@ -314,6 +446,8 @@ IMPORTANT: Your very first action is to write \`list_commands\` with no params (
     compactTools,
     toolsReminder,
     memoryNudge,
+    robloxGuide,
+    buildHandoffPrompt,
     TOOL_NOTES,
   };
 })();

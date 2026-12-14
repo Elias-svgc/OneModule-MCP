@@ -925,8 +925,8 @@ const ZSProvider = (() => {
   // insert the chip: {parent, ref} - or null if no tool block was found.
   function findToolBlockSpot(item, chip) {
     const P = ZSParse;
-    const hasStart = (t) => t.includes("###mcp_tool###");
-    const hasEnd = (t) => t.includes("###end_mcp_tool###") || t.includes("###end-mcp_tool###");
+    const hasStart = (t) => P.LUA_START_RE.test(t) || t.includes("###mcp_tool###");
+    const hasEnd = (t) => P.LUA_END_RE.test(t) || t.includes("###end_mcp_tool###") || t.includes("###end-mcp_tool###");
     const isJson = (t) => /\{\s*"(?:command|tool)"\s*:/.test(t);
     // DeepSeek's own DSML tool-call markup (see ZSParse.DSML_RE). It is NOT a
     // fenced block and NOT JSON - it renders as ordinary prose paragraphs - so

@@ -817,7 +817,7 @@ const ZSProvider = (() => {
   // markdown subtree on stream updates, so mark the assistant turn with
   // .zs-cmd-mask and let the CSS rule (overlay.css) re-hide recreated pre
   // elements with no flash.
-  const CMD_SHAPE = /"(?:command|tool)"\s*:\s*"|###\s*mcp_tool\s*###/i;
+  const CMD_SHAPE = /"(?:command|tool)"\s*:\s*"|###\s*lua|###\s*mcp_tool\s*###/i;
   function findToolBlockSpot(item) {
     const bd = bodyEl(item);
     if (!bd) return null;

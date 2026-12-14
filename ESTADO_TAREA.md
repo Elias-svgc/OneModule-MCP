@@ -12,6 +12,11 @@ Consolidar el estado actual del repositorio ZeroScriptModify (infraestructura Wi
 - Responsable: Gemini-NeonAlto
 - Fase 1 completada: `comprobar_proyecto.py` sin avisos, `unittest` 14/14 OK y commits locales consolidados.
 
+## Roblox Studio (Claude, 2026-12-14)
+- Hecho: port del soporte Roblox desde `ZeroScript-Free-master` (ver `CHANGELOG.md`), incluido en el commit local del 2026-12-14 junto con `pc_screenshot`. Respaldo en `backups/roblox-mcp-20261214/`.
+- Probado en vivo (2026-12-14, solo lectura): puente + parser ejecutan `###LUA###` en Studio y los errores llegan como error. Falta probar desde la extension en el navegador.
+- No portado: indicador de estado de Studio en el popup.
+
 ## Pendientes
 - Fase 2: Implementar captura de estado / relevo al portapapeles en `zeroscript-extension/core/main.js` y `core/config.js`, accesible desde menu y banner de `context_limit` / limite de cuota para cuentas gratuitas.
 - Fase 3: Ampliar `tests/test_engines.py` con pruebas HTTP de `engines/sculptgl_mcp.py` y verificar el ciclo completo del puente SculptGL (`background.js` + `providers/sculptgl.js`).

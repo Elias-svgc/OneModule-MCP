@@ -156,6 +156,8 @@
     // others) can drift away from the exact command names over a long session,
     // so we re-inject the list every REMIND_TOOLS_EVERY calls (see agentLoop).
     toolCallsSinceReminder: 0,
+    // Compact log of recent tool calls in this session for clipboard handoff.
+    recentTools: [],
     // When the system prompt was last re-stated. Diagnostic only - whether one
     // is OWED is derived from the conversation itself, never from a counter
     // (see sinceLastSys / sysResendDue).
@@ -334,7 +336,8 @@
         diag("send.failed", { tries });
         ui.banner("warn", "Message could not be sent",
           `${P.displayName} did not accept the injected message after ${tries} attempts. ` +
-          `Send a short message yourself (e.g. "continue") to resume the agent.`);
+          `Send a short message yourself (e.g. "continue") to resume, or copy a handoff prompt to switch chats.`,
+          { handoffReason: "send_failed" });
       }
       return base;
     } finally {
@@ -626,6 +629,7 @@
       // don't implement replyUnsettled (DeepSeek/Gemini/GLM/Kimi/Arena).
       const cmdShaped = P.replyUnsettled && (
         ZSParse.hasToolSignature(r) ||
+        (ZSParse.LUA_END_RE.test(r) && !ZSParse.LUA_START_RE.test(r)) ||
         (/"(?:edits|old_string|new_string|file_path|target_file)"\s*:/.test(r) &&
           !/"command"\s*:/.test(r))
       );
@@ -660,7 +664,7 @@
         // was truncated mid-stream → resume it rather than reporting bad JSON.
         if (P.findContinueBtn()) return { kind: "truncated", text: r, item: d.item };
         // Only fire parse_error if explicit markers were present.
-        if (r.includes(ZSParse.START_M)) return { kind: "parse_error", reason: "malformed", raw: r, item: d.item };
+        if (r.includes(ZSParse.START_M) || ZSParse.LUA_START_RE.test(r)) return { kind: "parse_error", reason: "malformed", raw: r, item: d.item };
         // A command opener with no closer (a JSON object that never closed -
         // the model was halted mid-write and there is no Continue affordance):
         // ask the model to rewrite it instead of silently ending the turn.
@@ -708,6 +712,11 @@
       if (ZSParse.DSML_RE.test(r)) {
         diag("cmd.dsml", { len: r.length });
         return { kind: "parse_error", reason: "dsml", raw: r, item: d.item };
+      }
+      // The model wrote the ###END_LUA### closer but no ###LUA### opener, so no
+      // tool signature was found and the turn would end silently.
+      if (ZSParse.LUA_END_RE.test(r) && !ZSParse.LUA_START_RE.test(r) && !r.includes(ZSParse.START_M)) {
+        return { kind: "parse_error", reason: "luaOpener", raw: r, item: d.item };
       }
       // Malformed command: the model emitted a tool's RAW ARGUMENTS as a bare JSON
       // object (e.g. {"edits":[...],"file_path":...}) instead of
@@ -805,7 +814,7 @@
   // are handled (see the `r.images.length` branch) and turned into a plain
   // error on non-vision providers, so nothing needs to be predicted here.
   const ALWAYS_BLOCKED_TOOLS = new Set(["subagent"]);
-  const VISION_TOOLS = new Set(["screen_capture"]);
+  const VISION_TOOLS = new Set(["screen_capture", "pc_screenshot"]);
   const bareToolName = (name) => (name && name.includes("/") ? name.split("/").pop() : name) || "";
   // Is `name` a tool we actually have? The bridge ADVERTISES names that may carry
   // a per-server prefix when two MCP servers expose the same tool (see
@@ -1049,7 +1058,7 @@
       const servers = (A.bridge && A.bridge.servers) || [];
       const lines = servers.length
         ? servers.map((sv) => {
-            const role = sv.id === "pc" ? "primary (the user's computer)" : "addon";
+            const role = sv.id === "pc" ? "primary (the user's computer)" : sv.id === "roblox" ? "addon (Roblox Studio)" : "addon";
             return `- ${sv.id}: ${role} - ${sv.alive ? `${sv.tools || 0} commands available` : "offline (no tools)"}`;
           })
         : ["- pc: primary (the user's computer) - unknown (bridge did not report server health)"];
@@ -1118,7 +1127,14 @@
         const noteStr = note ? `\n    ⚠ ${note}` : "";
         return `${t.name}: ${(t.description || "").split("\n")[0]}${paramLines ? "\n" + paramLines : ""}${noteStr}`;
       });
-      return `Output of '${name}':\n${requested} commands (${scoped.length}):\n\n${lines.join("\n\n")}`;
+      // Roblox Studio server: add its guide and which Studios are open now.
+      let guide = "";
+      const studioTool = scoped.find((t) => bareToolName(t.name) === "list_roblox_studios");
+      if (studioTool) {
+        const st = await bg({ type: "call_tool", name: studioTool.name, arguments: {}, timeout: 20000, agent: getPageAgentName(), provider: P.id });
+        guide = `\n\n${ZS.robloxGuide(st && st.ok ? st.text : "")}`;
+      }
+      return `Output of '${name}':\n${requested} commands (${scoped.length}):\n\n${lines.join("\n\n")}${guide}`;
     }
     if (A.toolNames.size && !A.toolNames.has(name)) {
       return ZS.FEEDBACK.unknownTool(name, [...A.toolNames]);
@@ -1166,6 +1182,11 @@
     clearInterval(stopTimer);
     if (r && r.kind === "stopped") return "(stopped by user)";
     if (!r) return ZS.FEEDBACK.bridgeOffline;
+    if (!r.ok && /No Roblox Studio instances are connected/i.test(r.error || "")) {
+      ui.banner("warn", "Roblox Studio is not connected",
+        "Open your place in Roblox Studio and enable the MCP server (Assistant settings), then try again.");
+      return ZS.FEEDBACK.studioOffline;
+    }
     if (r.ok) {
       if (r.images && r.images.length && !P.supportsVision) {
         // Any tool from ANY connected server can turn out to return images -
@@ -1372,12 +1393,14 @@
 
         if (res.kind === "context_limit") {
           ui.banner("limit", `${P.displayName} reached its context limit`,
-            (res.detail || "") + "  -  open a new chat to start fresh.");
+            (res.detail || "") + "  -  copy a handoff prompt to continue seamlessly in a new chat or another AI.",
+            { handoffReason: "context_limit" });
           break;
         }
         if (res.kind === "too_long") {
           ui.banner("limit", "Conversation too long",
-            `${P.displayName} reports the conversation is getting too long. Start a new session.`);
+            `${P.displayName} reports the conversation is getting too long. Copy a handoff prompt to continue in a new session.`,
+            { handoffReason: "too_long" });
           break;
         }
         if (res.kind === "timeout") {
@@ -1556,6 +1579,13 @@
           }
           const isErr = feedbackIsError(feedback);
           const outBody = stripOutputPrefix(feedback);
+          try {
+            const argPart = argSummary(call);
+            const sumPart = outSummary(feedback);
+            const entry = `${call.tool}${argPart ? `(${argPart})` : ""} -> ${isErr ? "ERROR" : "OK"}${sumPart ? `: ${sumPart}` : ""}`;
+            A.recentTools.push(entry.slice(0, 180));
+            if (A.recentTools.length > 12) A.recentTools.splice(0, A.recentTools.length - 12);
+          } catch {}
           // Trace the chip's DERIVED phase vs summary. Blender (and any MCP whose
           // output leads with a warning/diagnostic line) resolves ✓ done - the
           // payload starts "Output of…", not "ERROR" - yet outSummary shows its
@@ -2013,6 +2043,7 @@
     A.startingKey = null;          // unknown until the conversation gets an id
     const alive = () => A.startGen === myGen; // false once superseded/aborted
     A.toolCallsSinceReminder = 0; // fresh reminder cadence for the new session
+    A.recentTools = [];           // fresh tool log for session handoff
     ui.setStarting(true);
     ui.updateStartGate(); // refresh the bar into its "starting" state
     try {
@@ -3939,16 +3970,109 @@
       setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 300); }, 3500);
     }
 
-    function banner(kind, title, msg) {
+    async function openFreshChat() {
+      let moved = false;
+      if (P.openNewChat) {
+        try { moved = !!(await P.openNewChat()); } catch {}
+      }
+      if (!moved) {
+        const site = AI_SITES.find((s) =>
+          (s.id && s.id === P.id) ||
+          s.name.toLowerCase() === (P.displayName || "").toLowerCase()
+        );
+        if (site) location.assign(site.url);
+      }
+    }
+
+    async function copyTextToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0;";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return !!ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function collectHandoffPrompt(reason) {
+      const recentTurns = [];
+      let lastUserRequest = "";
+      try {
+        const items = P.allItems ? P.allItems() : [];
+        for (const it of items) {
+          const txt = (P.classifyText ? P.classifyText(it, ".zs-chip") : (it.innerText || "")).trim();
+          if (!txt) continue;
+          if (txt.includes(ZS.SYS_MARKER) || txt.includes(ZS.RESEND_MARKER)) continue;
+          if (ZSParse.isInjectedFeedback(txt)) continue;
+          const isAsst = !!(P.isAssistantItem && P.isAssistantItem(it));
+          const compact = txt.replace(/\s+/g, " ").trim();
+          if (!compact) continue;
+          if (!isAsst) lastUserRequest = compact.slice(0, 600);
+          recentTurns.push({
+            role: isAsst ? P.displayName : "User",
+            text: compact.slice(0, 420),
+          });
+        }
+      } catch {}
+      return ZS.buildHandoffPrompt({
+        provider: P.displayName,
+        reason: reason || "manual",
+        url: location.href,
+        lastUserRequest,
+        recentTools: (A.recentTools || []).slice(-10),
+        recentTurns: recentTurns.slice(-6),
+      });
+    }
+
+    async function copySessionHandoff(reason, andNewChat) {
+      const prompt = collectHandoffPrompt(reason);
+      const ok = await copyTextToClipboard(prompt);
+      if (ok) {
+        toast(andNewChat ? "Handoff copied — opening new chat…" : "Handoff prompt copied to clipboard");
+        diag("handoff.copied", { reason: reason || "manual", chars: prompt.length, newChat: !!andNewChat });
+        if (andNewChat) {
+          setTimeout(() => { openFreshChat(); }, 300);
+        }
+      } else {
+        toast("Could not copy handoff prompt");
+      }
+      return ok;
+    }
+
+    function banner(kind, title, msg, opts) {
       const b = document.createElement("div");
       b.className = `zs-banner ${kind}`;
+      const handoffReason = opts && opts.handoffReason;
+      const handoffBtns = handoffReason
+        ? `<button type="button" class="zs-banner-primary zs-banner-handoff">Copy handoff</button>` +
+          `<button type="button" class="zs-banner-x zs-banner-handoff-new">Copy &amp; New chat</button>`
+        : "";
       b.innerHTML = `<div class="zs-banner-t"></div><div class="zs-banner-m"></div>
         <div class="zs-banner-acts">
-          <button type="button" class="zs-banner-x">Close</button>
+          ${handoffBtns}
+          <button type="button" class="zs-banner-x zs-banner-close">Close</button>
         </div>`;
       b.querySelector(".zs-banner-t").textContent = title;
       b.querySelector(".zs-banner-m").textContent = msg;
-      b.querySelector(".zs-banner-x").addEventListener("click", () => b.remove());
+      if (handoffReason) {
+        const copyBtn = b.querySelector(".zs-banner-handoff");
+        const newBtn = b.querySelector(".zs-banner-handoff-new");
+        if (copyBtn) copyBtn.addEventListener("click", () => { copySessionHandoff(handoffReason, false); });
+        if (newBtn) newBtn.addEventListener("click", () => { copySessionHandoff(handoffReason, true); });
+      }
+      b.querySelector(".zs-banner-close").addEventListener("click", () => b.remove());
       root.appendChild(b);
     }
 

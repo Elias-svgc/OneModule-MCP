@@ -388,14 +388,14 @@ button.zs-site-opt:hover .zs-site-go { opacity: 1; transform: translateX(0); }
 }
 #zs-set-text:focus { outline: none; border-color: rgba(255, 255, 255, 0.28); }
 .zs-set-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-#zs-set-save, #zs-mcp-add {
+#zs-set-save, #zs-mcp-add, #zs-handoff-copy, #zs-handoff-new {
   background: rgba(255, 255, 255, 0.09); color: #ededf0;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
-  padding: 6px 15px; font-size: 12px; font-weight: 600; cursor: pointer;
+  padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
   transition: background 0.13s ease;
 }
-#zs-set-save:hover, #zs-mcp-add:hover { background: rgba(255, 255, 255, 0.15); }
-#zs-set-status, #zs-mcp-status { font-size: 11px; color: #8a8a92; font-weight: 500; }
+#zs-set-save:hover, #zs-mcp-add:hover, #zs-handoff-copy:hover, #zs-handoff-new:hover { background: rgba(255, 255, 255, 0.15); }
+#zs-set-status, #zs-mcp-status, #zs-handoff-status { font-size: 11px; color: #8a8a92; font-weight: 500; }
 
 /* support actions: neutral rows, differentiated by the aside text, not colour */
 .zs-tip-opt {
@@ -821,6 +821,8 @@ ol.flex-col-reverse > div.w-full:not(.mx-auto) > .zs-chip {
 }
 .zs-banner-x { background: transparent; color: #a0a0a8; }
 .zs-banner-x:hover { background: rgba(255, 255, 255, 0.06); }
+.zs-banner-primary { background: rgba(255, 255, 255, 0.11); color: #f4f4f6; }
+.zs-banner-primary:hover { background: rgba(255, 255, 255, 0.18); }
 /* Setup-tutorial link embedded in the bridge-lost banner (styled like a button,
    sits in the actions row so it never overlaps the alert). */
 .zs-banner-video {
@@ -1036,14 +1038,19 @@ html.zs-light .zs-site-badge { color: #6b7280; border-color: rgba(0, 0, 0, 0.14)
 html.zs-light .zs-site-go { color: #9ca3af; }
 html.zs-light #zs-set-save,
 html.zs-light #zs-mcp-add,
+html.zs-light #zs-handoff-copy,
+html.zs-light #zs-handoff-new,
 html.zs-light .zs-tip-opt {
   background: rgba(0, 0, 0, 0.05); color: #1f2430; border-color: rgba(0, 0, 0, 0.12);
 }
 html.zs-light #zs-set-save:hover,
 html.zs-light #zs-mcp-add:hover,
+html.zs-light #zs-handoff-copy:hover,
+html.zs-light #zs-handoff-new:hover,
 html.zs-light .zs-tip-opt:hover { background: rgba(0, 0, 0, 0.09); }
 html.zs-light #zs-set-status,
 html.zs-light #zs-mcp-status,
+html.zs-light #zs-handoff-status,
 html.zs-light .zs-tip-sub,
 html.zs-light .zs-rbx-cur,
 html.zs-light .zs-tip-sep { color: #6b7280; }

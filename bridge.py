@@ -764,6 +764,10 @@ class MCPClient:
                 self.pending.pop(rid, None)
 
     # ── high-level ────────────────────────────────────────────────────────
+    def is_roblox(self):
+        """Recognised by its tools, not by its id in config.json."""
+        return any(t.get("name") == ROBLOX_MARKER_TOOL for t in (self.tools_cache or []))
+
     def refresh_tools(self, timeout=20):
         msg = self._request("tools/list", {}, timeout=timeout)
         if msg and "result" in msg:
@@ -801,7 +805,48 @@ class MCPClient:
                       for it in content if it.get("type") == "image" and it.get("data")]
             if not text and not images and content:
                 text = json.dumps(content)[:4000]
+            # StudioMCP reports tool failures as a normal result with isError;
+            # surface them as errors so the AI does not read them as output.
+            if msg.get("result", {}).get("isError") and self.is_roblox():
+                raise RuntimeError(_LUAU_FRAMES_RE.sub("", text).strip()
+                                   or "Roblox Studio reported an error without details")
             return {"text": text, "images": images}
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  ROBLOX STUDIO (StudioMCP)
+#  Every StudioMCP tool except list_roblox_studios requires `studio_id`, and a
+#  ###LUA### block has no place to write it, so the bridge fills it in.
+#  Do NOT kill StudioMCP.exe processes from here: several MCP clients (desktop
+#  apps, this bridge) legitimately run their own proxy at the same time.
+# ══════════════════════════════════════════════════════════════════════════
+ROBLOX_MARKER_TOOL = "list_roblox_studios"
+ROBLOX_NO_STUDIO = ("No Roblox Studio instances are connected. Open a place in Roblox "
+                    "Studio and enable the MCP server (Assistant settings).")
+ROBLOX_DATAMODEL_DEFAULTS = {
+    "execute_luau": "Edit",
+    "multi_edit": "Edit",
+    "search_game_tree": "Edit",
+    "user_keyboard_input": "Client",
+    "user_mouse_input": "Client",
+}
+# Internal stack frames StudioMCP puts in front of the real Luau error.
+_LUAU_FRAMES_RE = re.compile(r"^(?:\S*(?:ExecuteLuauTool|CommandExecution):\d+:\s*)+")
+
+
+def roblox_public_schema(name, schema):
+    """Copy of a StudioMCP schema with the auto-filled params marked optional."""
+    schema = dict(schema or {})
+    props = dict(schema.get("properties") or {})
+    auto = set()
+    if "studio_id" in props:
+        props["studio_id"] = {"type": "string", "description": "auto if one Studio is open"}
+        auto.add("studio_id")
+    if "datamodel_type" in props and name in ROBLOX_DATAMODEL_DEFAULTS:
+        auto.add("datamodel_type")
+    schema["properties"] = props
+    schema["required"] = [r for r in (schema.get("required") or []) if r not in auto]
+    return schema
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -813,6 +858,7 @@ class MCPManager:
         self.specs = {}            # server_id -> {command, args, env}
         self.agent_clients = {}    # (server_id, agent_key) -> MCPClient dedicado por IA
         self.tab_agents = {}       # (server_id, tab_id) -> (agent_key, effective_agent_name)
+        self.roblox_studio = {}    # str(tab_id) -> last studio_id that tab chose
         self.agent_lock = threading.Lock()
         self.index = {}            # advertised_name -> (holder, real_name)
         self.index_lock = threading.Lock()
@@ -879,6 +925,8 @@ class MCPManager:
                             advertised = k
                             break
                 tt = dict(t)
+                if client.is_roblox():
+                    tt["inputSchema"] = roblox_public_schema(name, t.get("inputSchema"))
                 tt["name"] = advertised
                 tt["server"] = sid
                 out.append(tt)
@@ -985,6 +1033,7 @@ class MCPManager:
     def release_tab(self, tab_id):
         if tab_id is None:
             return
+        self.roblox_studio.pop(str(tab_id), None)
         to_stop = []
         with self.agent_lock:
             tkeys = [tk for tk in self.tab_agents if tk[1] == str(tab_id)]
@@ -1003,6 +1052,41 @@ class MCPManager:
             except Exception:
                 pass
 
+    def _roblox_studios(self, client):
+        res = client.call_tool(ROBLOX_MARKER_TOOL, {}, 20)
+        try:
+            return [s for s in json.loads(res["text"]).get("studios", []) if s.get("id")]
+        except (ValueError, AttributeError, TypeError):
+            raise RuntimeError(f"unexpected reply from {ROBLOX_MARKER_TOOL}: {res['text'][:200]}")
+
+    def _prepare_roblox_args(self, client, name, arguments, tab_id=None):
+        """Fill datamodel_type and studio_id when the AI left them out."""
+        tool = next((t for t in (client.tools_cache or []) if t.get("name") == name), None)
+        props = ((tool or {}).get("inputSchema") or {}).get("properties") or {}
+        args = dict(arguments or {})
+        if "datamodel_type" in props and not args.get("datamodel_type") and name in ROBLOX_DATAMODEL_DEFAULTS:
+            args["datamodel_type"] = ROBLOX_DATAMODEL_DEFAULTS[name]
+        if "studio_id" not in props:
+            return args
+        key = None if tab_id is None else str(tab_id)
+        if args.get("studio_id"):
+            self.roblox_studio[key] = args["studio_id"]
+            return args
+        studios = self._roblox_studios(client)
+        ids = [s["id"] for s in studios]
+        if not ids:
+            raise RuntimeError(ROBLOX_NO_STUDIO)
+        if len(ids) == 1:
+            args["studio_id"] = ids[0]
+        elif self.roblox_studio.get(key) in ids:
+            args["studio_id"] = self.roblox_studio[key]
+        else:
+            listing = "; ".join(f"{s.get('name', '?')} -> {s['id']}" for s in studios)
+            raise RuntimeError(
+                f"Several Roblox Studio instances are open: {listing}. Ask the user which one, "
+                'then run get_studio_state with that "studio_id"; it is remembered for this tab.')
+        return args
+
     def call(self, name, arguments, timeout, agent=None, provider=None, tab_id=None):
         with self.index_lock:
             entry = self.index.get(name)
@@ -1014,6 +1098,8 @@ class MCPManager:
         if entry is None:
             raise RuntimeError(f"unknown tool '{name}'")
         holder, real_name = entry
+        if holder.is_roblox():
+            arguments = self._prepare_roblox_args(holder, real_name, arguments, tab_id)
         target = self._client_for_agent(holder, agent, provider=provider, tab_id=tab_id)
         return target.call_tool(real_name, arguments, timeout)
 
