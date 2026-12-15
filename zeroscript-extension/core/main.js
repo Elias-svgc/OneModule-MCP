@@ -814,7 +814,7 @@
   // are handled (see the `r.images.length` branch) and turned into a plain
   // error on non-vision providers, so nothing needs to be predicted here.
   const ALWAYS_BLOCKED_TOOLS = new Set(["subagent"]);
-  const VISION_TOOLS = new Set(["screen_capture", "pc_screenshot"]);
+  const VISION_TOOLS = new Set(["screen_capture", "pc_screenshot", "pc_window_capture"]);
   const bareToolName = (name) => (name && name.includes("/") ? name.split("/").pop() : name) || "";
   // Is `name` a tool we actually have? The bridge ADVERTISES names that may carry
   // a per-server prefix when two MCP servers expose the same tool (see
@@ -995,6 +995,45 @@
     return false;
   }
 
+  // Titulo del aviso segun lo que parece hacer un comando. Es una ayuda visual,
+  // no un control de seguridad: solo dice "LEER" si TODAS las partes son
+  // comandos de lectura conocidos; ante la duda dice "EJECUTAR".
+  function shellActionTitle(command) {
+    const cmd = String(command || "");
+    const word = (list) => new RegExp(`(?:^|[\\s;|&({])(?:${list})(?=$|[\\s;|)}])`, "i");
+    if (word("remove-item|rm|del|erase|rmdir|rd|ri|clear-content|clear-recyclebin|format-volume").test(cmd) ||
+        /\.delete\(|::delete\b|\bgit\s+(?:clean|reset\s+--hard)\b/i.test(cmd)) {
+      return "🗑️ BORRAR: la IA quiere ELIMINAR archivos o contenido";
+    }
+    if (word("set-content|add-content|out-file|set-item|set-itemproperty|new-item|move-item|rename-item|copy-item|mkdir|md|mv|move|cp|copy|ren|sc|ac|ni").test(cmd) || />/.test(cmd)) {
+      return "✏️ MODIFICAR: la IA quiere crear, cambiar o mover archivos";
+    }
+    const readOnly = /^(?:get-childitem|get-content|get-item|get-process|get-date|get-location|select-string|select-object|sort-object|measure-object|format-table|format-list|out-string|test-path|dir|ls|cat|type|findstr|grep|pwd)(?=$|\s)/i;
+    const parts = cmd.split(/[;|\r\n]+/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length && !/[{}()&`]/.test(cmd) && parts.every((s) => readOnly.test(s))) {
+      return "👁️ LEER / REVISAR: la IA quiere ver archivos o información";
+    }
+    return "⚙️ EJECUTAR: la IA quiere correr un comando (podría cambiar cosas)";
+  }
+
+  // Parrafo en lenguaje simple que explica el titulo del aviso.
+  function actionParagraph(title) {
+    if (title.includes("ESCRIBIR")) return "La IA quiere guardar contenido en el archivo de abajo. Si no existe, lo creará; si ya existe, reemplazará todo lo que tiene.";
+    if (title.includes("EDITAR")) return "La IA quiere cambiar una parte del archivo de abajo: quitará el texto de \"Reemplazar\" y pondrá el de \"Por\".";
+    if (title.includes("BORRAR")) return "La IA quiere eliminar archivos o contenido con el comando de abajo. Lo borrado así puede NO ir a la papelera. Revisa bien qué se va a borrar.";
+    if (title.includes("MODIFICAR")) return "La IA quiere usar el comando de abajo para crear, cambiar, copiar o mover archivos en tu PC.";
+    if (title.includes("LEER")) return "La IA quiere consultar archivos o información con el comando de abajo. Parece que solo va a mirar, sin cambiar nada.";
+    return "La IA quiere ejecutar el comando de abajo en tu PC. No se puede saber de antemano todo lo que hará, así que revísalo antes de aceptar.";
+  }
+
+  // Motivo escrito por la IA, solo en avisos que borran o cambian algo.
+  function reasonLine(title, reason) {
+    if (!/BORRAR|EDITAR|MODIFICAR|ESCRIBIR/.test(title.split(":")[0])) return "";
+    const t = String(reason || "").replace(/\s+/g, " ").trim();
+    if (!t) return "Motivo: (la IA no dio ninguno)\n\n";
+    return `Motivo según la IA: ${t.length > 200 ? t.slice(0, 200) + "…" : t}\n\n`;
+  }
+
   // Local-PC mutations are confirmed by the USER in the browser before they run.
   // The panel can turn this off (zsConfirmPc) for inside-workspace edits, but
   // outside-workspace targets ALWAYS ask for confirmation.
@@ -1005,19 +1044,23 @@
       return t.length > n ? t.slice(0, n) + "…" : t;
     };
     const warnHeader = outsideWarn
-      ? "⚠️ BLOQUEO PREVENTIVO: Cambio fuera de la carpeta designada (posible error o prompt injection).\n\n"
+      ? "⚠️ BLOQUEO PREVENTIVO: Acción fuera de la carpeta designada (posible error o prompt injection).\n\n"
       : "";
+    let title;
     let what;
     if (name === "pc_write") {
-      what = `write this file:\n\n${a.path || "(no path)"}\n\n(${String(a.content || "").length} characters)`;
+      title = "📝 ESCRIBIR: la IA quiere crear o SOBRESCRIBIR un archivo";
+      what = `Archivo:\n${a.path || "(sin ruta)"}\n\n(${String(a.content || "").length} caracteres)`;
     } else if (name === "pc_edit") {
-      what = `edit this file:\n\n${a.path || "(no path)"}\n\nReplace:\n${clip(a.old_string, 400)}\n\nWith:\n${clip(a.new_string, 400)}`;
+      title = "✏️ EDITAR: la IA quiere cambiar un archivo";
+      what = `Archivo:\n${a.path || "(sin ruta)"}\n\nReemplazar:\n${clip(a.old_string, 400)}\n\nPor:\n${clip(a.new_string, 400)}`;
     } else {
-      what = `run this command on your PC:\n\n${a.command || "(no command)"}` +
-        (a.cwd ? `\n\n(in ${a.cwd})` : "");
+      title = shellActionTitle(a.command);
+      what = `Comando:\n${a.command || "(sin comando)"}` +
+        (a.cwd ? `\n\n(en ${a.cwd})` : "");
     }
     try {
-      return window.confirm(`${warnHeader}ZeroScript wants to ${what}\n\nAllow ONCE?`);
+      return window.confirm(`${title}\n\n${actionParagraph(title)}\n\n${reasonLine(title, a.reason)}${warnHeader}${what}\n\n¿Permitir UNA vez?`);
     } catch {
       return false;
     }
@@ -1175,7 +1218,7 @@
       stopTimer = setInterval(() => { if (A.stop) res({ ok: false, kind: "stopped" }); }, 150);
     });
     let r = await Promise.race([
-      bg({ type: "call_tool", name, arguments: args, timeout, agent: getPageAgentName(), provider: P.id }),
+      bg({ type: "call_tool", name, arguments: isMutatingPc ? (({ reason, ...rest }) => rest)(args) : args, timeout, agent: getPageAgentName(), provider: P.id }),
       hardCap,
       stopWatch,
     ]);

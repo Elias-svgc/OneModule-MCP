@@ -19,6 +19,8 @@
 #    pc_glob         - find files by glob pattern
 #    pc_grep         - search file contents
 #    pc_shell        - run a PowerShell/bash command
+#    pc_processes, pc_target_add/remove/list/clear, pc_window_capture, pc_window_text
+#                    - look at programs that are already open (Windows; see window_tools.py)
 #    msg_send        - write a message to the shared AI mailbox
 #    msg_inbox       - read this agent's unread messages and mark them read
 #    msg_wait        - wait up to 55 s for a new mailbox message
@@ -31,6 +33,9 @@
 #    allow_outside_workspace   true = absolute paths outside workspace allowed
 #    allow_shell               false = pc_shell refuses to run
 #    allow_screenshot          false = pc_screenshot refuses to run
+#    allow_window_capture      false = pc_processes, pc_target_*, pc_window_* refuse to run
+#    max_window_targets        programs that can be fixed at once (default 5)
+#    window_blocked_processes  process names never listed or captured (password managers...)
 #    shell_timeout_ms          default command time (each call may request up to 600000)
 #    max_read_bytes            maximum file size read as text
 #    max_output_chars          maximum tool output returned to the model
@@ -74,6 +79,7 @@ from pathlib import Path
 from typing import Any
 
 import mailbox_store
+import window_tools
 
 try:
     import vigilante_cambios
@@ -135,6 +141,12 @@ DEFAULTS: dict[str, Any] = {
     "allow_shell": False,
     "allow_write": True,
     "allow_screenshot": True,
+    # Programas abiertos (pc_processes, pc_target_*, pc_window_*): ver ventanas
+    # sin controlarlas. Cada captura pregunta al usuario. Los procesos de la lista
+    # nunca se listan ni se capturan (gestores de contrasenas, billeteras).
+    "allow_window_capture": True,
+    "max_window_targets": 5,
+    "window_blocked_processes": list(window_tools.DEFAULT_BLOCKED_PROCESSES),
     "shell_timeout_ms": 120000,
     "max_read_bytes": 2_000_000,
     "max_output_chars": 40_000,
@@ -224,6 +236,84 @@ TOOLS: list[dict[str, Any]] = [
                 "all_monitors": {"type": "boolean", "description": "Capture every monitor instead of only the primary one."},
                 "delay_seconds": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Wait after they accept, before capturing (default 2)."},
                 "max_dim": {"type": "integer", "minimum": 640, "maximum": 4096, "description": "Longest side of the returned image in pixels (default 1600)."},
+            },
+            "required": ["reason"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_processes",
+        "description": "List the programs the user has open (Windows): one line per visible window with process, PID and title. Protected programs such as password managers and wallets are never shown. Use it to find the exact name before pc_target_add.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "filter": {"type": "string", "description": "Optional text: only windows whose title or process contains all these words."},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_target_add",
+        "description": "Fix an already-open program so you can look at it, e.g. 'SOLIDWORKS Visualize 2024'. It is found by part of its window title or process name. You can fix several programs for one job (limit max_window_targets, default 5). Only fixed programs can be captured, until they are dropped. Fails if nothing matches (the program may not be open yet) or if several different programs match (be more specific).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Program name or part of its window title."},
+            },
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_target_remove",
+        "description": "Drop one fixed program (you can no longer look at it). Do it when the user says to stop using it.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Name given to pc_target_add, or part of the process name."},
+            },
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_target_clear",
+        "description": "Drop every fixed program. After it you are not looking at any program until you fix one again.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "pc_target_list",
+        "description": "Show the fixed programs and whether each one is open, minimized or not running now.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "pc_window_capture",
+        "description": "Take a screenshot of ONE window of a fixed program (Windows) and return it as an image. A Yes/No window asks the user EVERY time; nothing is captured unless they accept. It only looks: no clicks or typing, and it never restores a minimized window. Needs a model that can see images; use pc_window_text otherwise.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reason": {"type": "string", "description": "Short reason, shown to the user in the permission window."},
+                "name": {"type": "string", "description": "Which fixed program. Optional when only one is fixed."},
+                "title": {"type": "string", "description": "Optional: pick the window of that program whose title contains this text."},
+                "delay_seconds": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Wait after they accept, before capturing (default 1)."},
+                "max_dim": {"type": "integer", "minimum": 640, "maximum": 4096, "description": "Longest side of the returned image in pixels (default 1600)."},
+            },
+            "required": ["reason"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pc_window_text",
+        "description": "Read the text visible in ONE window of a fixed program (Windows) with the OCR built into Windows and return it as text, so it also works with models that cannot see images. A Yes/No window asks the user EVERY time. It only looks: no clicks or typing, and it never restores a minimized window.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reason": {"type": "string", "description": "Short reason, shown to the user in the permission window."},
+                "name": {"type": "string", "description": "Which fixed program. Optional when only one is fixed."},
+                "title": {"type": "string", "description": "Optional: pick the window of that program whose title contains this text."},
+                "language": {"type": "string", "description": "Optional OCR language tag such as 'es' or 'en-US' (default: the user's Windows languages)."},
+                "delay_seconds": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Wait after they accept, before capturing (default 1)."},
+                "max_dim": {"type": "integer", "minimum": 640, "maximum": 4096, "description": "Longest side of the captured image in pixels (default 3000)."},
             },
             "required": ["reason"],
             "additionalProperties": False,
@@ -370,6 +460,13 @@ _TOOL_TITLES = {
     "pc_read": "Read file",
     "pc_read_image": "Read image file",
     "pc_screenshot": "Take screenshot",
+    "pc_processes": "List open programs",
+    "pc_target_add": "Fix a program to look at",
+    "pc_target_remove": "Drop a fixed program",
+    "pc_target_clear": "Drop all fixed programs",
+    "pc_target_list": "List fixed programs",
+    "pc_window_capture": "Capture a program window",
+    "pc_window_text": "Read a program window (OCR)",
     "pc_write": "Write file",
     "pc_edit": "Edit file",
     "pc_glob": "Find files",
@@ -380,11 +477,14 @@ _TOOL_TITLES = {
     "msg_wait": "Wait for mailbox message",
     "msg_reply": "Reply to mailbox message",
 }
-_READ_ONLY_TOOLS = {"pc_system_info", "pc_list", "pc_read", "pc_read_image", "pc_glob", "pc_grep"}
+_READ_ONLY_TOOLS = {"pc_system_info", "pc_list", "pc_read", "pc_read_image", "pc_glob", "pc_grep",
+                    "pc_processes", "pc_target_list"}
 # msg_inbox and msg_wait change the read flags, so they are not read-only, but
 # they never delete or overwrite user content. Keep destructiveHint false so
 # clients do not warn as much as they do for writes and shell commands.
-_NON_DESTRUCTIVE_MUTATING_TOOLS = {"msg_inbox", "msg_wait", "pc_screenshot"}
+_NON_DESTRUCTIVE_MUTATING_TOOLS = {"msg_inbox", "msg_wait", "pc_screenshot", "pc_target_add",
+                                   "pc_target_remove", "pc_target_clear", "pc_window_capture",
+                                   "pc_window_text"}
 for _tool in TOOLS:
     _tool["title"] = _TOOL_TITLES.get(_tool["name"], _tool["name"])
     if _tool["name"] in _READ_ONLY_TOOLS:
@@ -470,6 +570,20 @@ def load_config() -> dict[str, Any]:
     cfg["allow_screenshot"] = _env_bool(
         "ZS_PC_ALLOW_SCREENSHOT",
         bool(cfg.get("allow_screenshot", DEFAULTS["allow_screenshot"])),
+    )
+    cfg["allow_window_capture"] = _env_bool(
+        "ZS_PC_ALLOW_WINDOW_CAPTURE",
+        bool(cfg.get("allow_window_capture", DEFAULTS["allow_window_capture"])),
+    )
+    try:
+        cfg["max_window_targets"] = max(1, min(20, int(cfg.get("max_window_targets") or 5)))
+    except Exception:
+        cfg["max_window_targets"] = 5
+    blocked_procs = cfg.get("window_blocked_processes")
+    cfg["window_blocked_processes"] = (
+        [str(x).strip() for x in blocked_procs if str(x).strip()]
+        if isinstance(blocked_procs, list)
+        else list(window_tools.DEFAULT_BLOCKED_PROCESSES)
     )
     env_timeout = os.environ.get("ZS_PC_SHELL_TIMEOUT_MS", "").strip()
     if env_timeout:
@@ -592,6 +706,15 @@ def build_instructions() -> str:
         f"Workspace: {CFG['workspace']}. Relative paths resolve against it. {scope}",
         "Tools: pc_system_info, pc_list, pc_read, pc_read_image, pc_write, pc_edit, pc_glob, "
         "pc_grep, pc_shell, msg_send, msg_inbox, msg_wait, msg_reply.",
+        (
+            "Open programs (Windows): pc_processes lists them; pc_target_add fixes the ones you "
+            "may look at (several allowed); pc_window_capture (image) and pc_window_text (OCR "
+            "text) only work on fixed programs and ask the user every time. They only look: no "
+            "clicks or typing. Drop programs with pc_target_remove or pc_target_clear when the "
+            "user says so."
+            if CFG["allow_window_capture"]
+            else "The open-program tools are disabled by allow_window_capture=false."
+        ),
         "Call pc_system_info when you need project context or before reviewing "
         "files: it includes the recent file changes (compact diffs and authors) "
         "recorded by the change watcher.",
@@ -891,6 +1014,7 @@ def tool_system_info() -> str:
         "allow_shell": CFG["allow_shell"],
         "allow_write": CFG["allow_write"],
         "allow_screenshot": CFG["allow_screenshot"],
+        "allow_window_capture": CFG["allow_window_capture"],
         "shell": "PowerShell" if os.name == "nt" else "bash",
         "drives": drives,
         "workspace_top_level": top_level,
@@ -1584,6 +1708,235 @@ def tool_screenshot(args: dict[str, Any]) -> dict[str, Any]:
             {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"},
         ],
         "_summary": caption,
+    }
+
+
+# ── Programas abiertos: ver ventanas sin controlarlas (Windows) ──────────
+# Cada proceso del agente (o sea, cada IA) tiene su propio conjunto de programas
+# "fijados"; se pierde al reiniciar el servidor. Solo MIRA: ni clics ni teclas,
+# y no cambia el estado de ninguna ventana. Ver window_tools.py.
+_WINDOW_TARGETS = window_tools.TargetSet()
+
+
+def _require_window_tools(tool_name: str) -> None:
+    if not CFG["allow_window_capture"]:
+        raise PermissionError(
+            f"{tool_name} is disabled by allow_window_capture=false in pc_agent_config.json")
+    if os.name != "nt":
+        raise ValueError(f"{tool_name} is only available on Windows")
+
+
+def _open_windows() -> list[dict[str, Any]]:
+    return window_tools.list_windows(CFG["window_blocked_processes"])
+
+
+def _ask_user_window_permission(reason: str, what: str, detail: str, delay: int) -> bool:
+    """Ask on the desktop before EVERY window capture. No answer in time means No."""
+    return window_tools.ask_permission(
+        CFG.get("agent_name") or DEFAULT_AGENT_NAME, reason, what, detail, delay)
+
+
+def _fixed_list(items: list[dict[str, Any]]) -> str:
+    return ", ".join(f"'{t['label']}' ({t['proc'] or '?'})" for t in items) or "none"
+
+
+def tool_processes(args: dict[str, Any]) -> str:
+    _require_window_tools("pc_processes")
+    needle = " ".join(str(args.get("filter") or "").split())[:120]
+    windows = _open_windows()
+    hidden = sum(1 for w in windows if w["blocked"])
+    shown = [w for w in windows if not w["blocked"]]
+    if needle:
+        shown = window_tools.match_windows(shown, needle)
+    fixed = {t["key"] for t in _WINDOW_TARGETS.items()}
+    lines = []
+    for win in shown[:100]:
+        flags = []
+        if window_tools.process_key(win) in fixed:
+            flags.append("FIXED")
+        if win["minimized"]:
+            flags.append("minimized")
+        lines.append(f"- {window_tools.describe(win)}" + (f" [{', '.join(flags)}]" if flags else ""))
+    head = f"Open programs with a window: {len(shown)}" + (f" (filter: '{needle}')" if needle else "")
+    out = [head, *lines]
+    if len(shown) > 100:
+        out.append(f"... {len(shown) - 100} more; narrow it with 'filter'.")
+    if hidden:
+        out.append(f"{hidden} window(s) of protected programs are not shown.")
+    out.append(f"Fixed programs: {_fixed_list(_WINDOW_TARGETS.items())}. "
+               "To look at one, call pc_target_add with part of its name or title.")
+    return "\n".join(out)
+
+
+def tool_target_add(args: dict[str, Any]) -> str:
+    _require_window_tools("pc_target_add")
+    name = " ".join(str(args.get("name") or "").split())
+    if not name or len(name) > 120:
+        raise ValueError("'name' is required (1-120 characters): part of the program's name or window title")
+    windows = _open_windows()
+    matches = window_tools.match_windows(windows, name)
+    allowed = [w for w in matches if not w["blocked"]]
+    if matches and not allowed:
+        raise PermissionError(
+            f"'{name}' is a protected program (password manager or wallet); it cannot be fixed")
+    if not allowed:
+        raise ValueError(
+            f"no open program matches '{name}'. It may not be running yet: ask the user to open it, "
+            "or call pc_processes to see what is open")
+    groups = window_tools.group_by_process(allowed)
+    if len(groups) > 1:
+        options = "\n".join(f"- {window_tools.describe(g[0])}" for g in groups.values())
+        raise ValueError(
+            f"'{name}' matches {len(groups)} different programs; use a more specific name:\n{options}")
+    first = allowed[0]
+    entry = {"label": name, "query": name, "key": window_tools.process_key(first),
+             "proc": first["proc"], "exe": first["exe"]}
+    group = next(iter(groups.values()))
+    is_new = _WINDOW_TARGETS.add(entry, CFG["max_window_targets"])
+    titles = "; ".join(f'"{w["title"][:60]}"' for w in group[:4])
+    return (
+        f"{'Fixed' if is_new else 'Already fixed (updated)'}: '{name}' -> {first['proc'] or '?'} "
+        f"({len(group)} window(s): {titles}).\n"
+        f"Fixed programs: {_fixed_list(_WINDOW_TARGETS.items())}.\n"
+        "You can now use pc_window_capture or pc_window_text on it. You can only look at fixed "
+        "programs, until the user tells you to drop them."
+    )
+
+
+def tool_target_remove(args: dict[str, Any]) -> str:
+    _require_window_tools("pc_target_remove")
+    name = " ".join(str(args.get("name") or "").split())
+    if not name:
+        raise ValueError("'name' is required (use pc_target_clear to drop every program)")
+    gone = _WINDOW_TARGETS.remove(name)
+    if not gone:
+        raise ValueError(
+            f"no fixed program matches '{name}'. Fixed programs: {_fixed_list(_WINDOW_TARGETS.items())}")
+    return (f"Dropped: {_fixed_list(gone)}. "
+            f"Still fixed: {_fixed_list(_WINDOW_TARGETS.items())}.")
+
+
+def tool_target_clear(args: dict[str, Any]) -> str:
+    _require_window_tools("pc_target_clear")
+    count = _WINDOW_TARGETS.clear()
+    return f"Dropped {count} fixed program(s). You are not looking at any program now."
+
+
+def tool_target_list(args: dict[str, Any]) -> str:
+    _require_window_tools("pc_target_list")
+    items = _WINDOW_TARGETS.items()
+    if not items:
+        return "No programs are fixed. Call pc_processes, then pc_target_add."
+    windows = _open_windows()
+    lines = []
+    for item in items:
+        win = window_tools.resolve_window(item, windows)
+        if win is None:
+            state = "NOT OPEN now (closed or not started)"
+        else:
+            state = ("minimized - " if win["minimized"] else "open - ") + f'"{win["title"][:80]}"'
+        lines.append(f"- '{item['label']}' -> {item['proc'] or '?'}: {state}")
+    return f"Fixed programs ({len(items)}/{CFG['max_window_targets']}):\n" + "\n".join(lines)
+
+
+def _select_target(name: Any) -> dict[str, Any]:
+    items = _WINDOW_TARGETS.items()
+    if not items:
+        raise ValueError(
+            "no program is fixed. Call pc_processes and then pc_target_add with the program's name; "
+            "you can only look at fixed programs")
+    text = " ".join(str(name or "").split())
+    if not text:
+        if len(items) == 1:
+            return items[0]
+        raise ValueError(
+            f"several programs are fixed ({_fixed_list(items)}); pass 'name' to choose one")
+    hits = [t for t in items if window_tools.target_matches(t, text)]
+    if len(hits) != 1:
+        problem = "matches no fixed program" if not hits else "matches several fixed programs"
+        raise ValueError(f"'{text}' {problem}. Fixed programs: {_fixed_list(items)}")
+    return hits[0]
+
+
+def _grab_window(args: dict[str, Any], verb: str, detail: str,
+                 default_dim: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Ask the user, then capture ONE window of a fixed program. Returns (window, shot)."""
+    entry = _select_target(args.get("name"))
+    title_hint = " ".join(str(args.get("title") or "").split())[:120]
+    reason = " ".join(str(args.get("reason") or "").split())[:200]
+    max_dim = min(max(int(args.get("max_dim") or default_dim), 640), 4096)
+    delay = min(max(int(args.get("delay_seconds") or 1), 1), 10)
+
+    def current() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        windows = _open_windows()
+        win = window_tools.resolve_window(entry, windows, title_hint)
+        if win is None:
+            raise ValueError(
+                f"'{entry['label']}' has no open window"
+                + (f" whose title contains '{title_hint}'" if title_hint else "")
+                + " right now (closed or not started). Ask the user to open it.")
+        if win["minimized"]:
+            raise ValueError(
+                f"the window of '{entry['label']}' is minimized. This tool never changes windows: "
+                "ask the user to restore it, then try again.")
+        return win, windows
+
+    win, _ = current()
+    what = f"{verb} la ventana {window_tools.describe(win, 80)}"
+    if not _ask_user_window_permission(reason, what, detail, delay):
+        raise PermissionError(
+            "the user did not authorize it (answered No or did not answer). "
+            "Nothing was captured. Do not retry unless they ask.")
+    time.sleep(delay)  # lets the dialog disappear
+    win, windows = current()
+    covered = window_tools.covering_windows(win, windows)
+    try:
+        shot = window_tools.capture_window_bgra(win["hwnd"], max_dim, screen_fallback=not covered)
+    except RuntimeError as exc:
+        if covered:
+            names = ", ".join(window_tools.describe(c, 40) for c in covered[:3])
+            raise RuntimeError(f"{exc} Covered by: {names}. Ask the user to bring it to the front.") from None
+        raise
+    return win, shot
+
+
+def tool_window_capture(args: dict[str, Any]) -> dict[str, Any]:
+    _require_window_tools("pc_window_capture")
+    win, shot = _grab_window(
+        args, "tomar una captura de",
+        "La imagen se enviara a la web o aplicacion de esa IA, con todo lo que muestre la ventana.", 1600)
+    data = _png_from_bgra(shot["width"], shot["height"], shot["bgra"])
+    if len(data) > _MAX_IMAGE_BYTES:
+        raise ValueError(f"capture is too large ({len(data):,} bytes); pass a smaller max_dim")
+    caption = (f"Window capture: {window_tools.describe(win)}, {shot['width']}x{shot['height']}, "
+               f"image/png, {len(data):,} bytes, via {shot['method']}")
+    text = caption + (f"\nNote: {shot['note']}" if shot["note"] else "")
+    return {
+        "_mcp_content": [
+            {"type": "text", "text": text},
+            {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"},
+        ],
+        "_summary": caption,
+    }
+
+
+def tool_window_text(args: dict[str, Any]) -> dict[str, Any]:
+    _require_window_tools("pc_window_text")
+    win, shot = _grab_window(
+        args, "leer el texto (OCR) de",
+        "Solo se enviara el texto leido de la ventana, no la imagen.", 3000)
+    png = _png_from_bgra(shot["width"], shot["height"], shot["bgra"])
+    text = window_tools.ocr_png(png, str(args.get("language") or ""))
+    limit = int(CFG["max_output_chars"])
+    shown = text if len(text) <= limit else text[:limit] + "\n... [truncated]"
+    header = f"Text read (OCR) from {window_tools.describe(win)}: {len(text)} characters"
+    if shot["note"]:
+        header += f"\nNote: {shot['note']}"
+    body = shown if shown else "(OCR found no text in this window.)"
+    # The log keeps only the summary, never the text that was read.
+    return {
+        "_mcp_content": [{"type": "text", "text": f"{header}\n\n{body}"}],
+        "_summary": f"OCR {window_tools.describe(win, 50)}: {len(text)} characters",
     }
 
 
@@ -2546,6 +2899,13 @@ TOOL_HANDLERS = {
     "pc_read": tool_read,
     "pc_read_image": tool_read_image,
     "pc_screenshot": tool_screenshot,
+    "pc_processes": tool_processes,
+    "pc_target_add": tool_target_add,
+    "pc_target_remove": tool_target_remove,
+    "pc_target_clear": tool_target_clear,
+    "pc_target_list": tool_target_list,
+    "pc_window_capture": tool_window_capture,
+    "pc_window_text": tool_window_text,
     "pc_write": tool_write,
     "pc_edit": tool_edit,
     "pc_glob": tool_glob,
@@ -2697,6 +3057,9 @@ def check_setup() -> int:
     print(f"  prompt_outside_workspace: {CFG['prompt_outside_workspace']}")
     print(f"  allow_shell:              {CFG['allow_shell']}")
     print(f"  allow_write:             {CFG['allow_write']}")
+    print(f"  allow_window_capture:    {CFG['allow_window_capture']}")
+    print(f"  max_window_targets:      {CFG['max_window_targets']}")
+    print(f"  window_blocked_processes: {', '.join(CFG['window_blocked_processes']) or '(none)'}")
     print(f"  shell_timeout_ms:        {CFG['shell_timeout_ms']}")
     print(f"  max_read_bytes:          {CFG['max_read_bytes']}")
     print(f"  max_output_chars:        {CFG['max_output_chars']}")

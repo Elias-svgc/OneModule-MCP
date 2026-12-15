@@ -35,6 +35,17 @@ La IA puede pedir una captura y recibirla como imagen (solo Windows, sin librer�
 - Se desactiva con `"allow_screenshot": false` en `pc_agent_config.json`; los perfiles restringidos vienen con ella apagada.
 - En la web hace falta un modelo que lea imágenes. En DeepSeek, si muestra pestañas de modelo, elige **Vision**; en ChatGPT la extensión tiene las imágenes desactivadas.
 
+## Ver programas abiertos sin controlarlos
+
+Una IA puede buscar un programa que ya tengas abierto por el nombre del proceso o de la ventana —por ejemplo, `SOLIDWORKS Visualize 2024`— y trabajar con varios programas durante una misma tarea. No puede hacer clic, escribir, traer una ventana minimizada al frente ni modificar el programa.
+
+1. `pc_processes` muestra las ventanas abiertas; acepta `filter` para reducir la lista.
+2. `pc_target_add` fija el programa concreto que la IA podrá consultar. Puede fijar hasta cinco por agente a la vez; si el nombre coincide con varios programas, pide uno más específico.
+3. `pc_window_capture` devuelve una imagen de una ventana fijada y `pc_window_text` lee su texto con el OCR de Windows. **Cada consulta** muestra una autorización Sí/No en el escritorio; si se rechaza o vence, no se captura nada.
+4. Cuando indiques que deje de usar un programa, la IA ejecuta `pc_target_remove`; `pc_target_clear` libera todos. Los programas fijados pertenecen a esa instancia de IA y se olvidan al reiniciar su agente.
+
+Los gestores de contraseñas y monederos configurados en `window_blocked_processes` nunca aparecen ni se pueden fijar. Para desactivar por completo la función, usa `"allow_window_capture": false` en `pc_agent_config.json`. La configuración inicial permite como máximo cinco objetivos y expone la lista bloqueada para que puedas ampliarla.
+
 ## Roblox Studio (opcional)
 
 - Servidor `roblox` en `config.json` (`launch_studio_mcp.py`). Abre un lugar en Studio y activa el servidor MCP en los ajustes del Assistant.

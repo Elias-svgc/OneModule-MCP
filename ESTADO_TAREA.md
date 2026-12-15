@@ -17,6 +17,11 @@ Consolidar el estado actual del repositorio ZeroScriptModify (infraestructura Wi
 - Probado en vivo (2026-12-14, solo lectura): puente + parser ejecutan `###LUA###` en Studio y los errores llegan como error. Falta probar desde la extension en el navegador.
 - No portado: indicador de estado de Studio en el popup.
 
+## Programas abiertos (Codex, 2026-12-14)
+- Hecho: la IA puede localizar ventanas por nombre (`pc_processes`), fijar varios programas ya abiertos para una tarea (`pc_target_add`) y soltarlos de forma individual o conjunta cuando el usuario lo pide (`pc_target_remove` / `pc_target_clear`).
+- Seguridad: los programas fijados son propios de cada proceso de IA; solo ellos se pueden consultar. Cada imagen u OCR requiere confirmación nativa, las ventanas minimizadas no se restauran y gestores de contraseñas/monederos se excluyen.
+- Validado: suite Python y comprobación de proyecto en verde; `tests/test_windows.py` cubre el flujo y sus límites.
+
 ## Pendientes
 - Fase 2: Implementar captura de estado / relevo al portapapeles en `zeroscript-extension/core/main.js` y `core/config.js`, accesible desde menu y banner de `context_limit` / limite de cuota para cuentas gratuitas.
 - Fase 3: Ampliar `tests/test_engines.py` con pruebas HTTP de `engines/sculptgl_mcp.py` y verificar el ciclo completo del puente SculptGL (`background.js` + `providers/sculptgl.js`).

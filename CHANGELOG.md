@@ -11,6 +11,12 @@ All notable changes to ZeroScript Modify are documented here.
 - Agente de PC: `pc_screenshot` (Windows, sin librerias extra). Pide permiso con una ventana en cada captura; desactivable con `allow_screenshot` y apagada en los perfiles restringidos.
 - No se portó la limpieza de procesos `StudioMCP.exe` del original: mataría el proxy de otros clientes MCP.
 
+### Added — consulta acotada de programas abiertos en Windows
+- `pc_processes` localiza programas ya abiertos por proceso o título de ventana. `pc_target_add` fija los programas que una IA puede consultar, admite varios objetivos por tarea (cinco por defecto), y `pc_target_remove` / `pc_target_clear` los liberan cuando el usuario lo indica.
+- `pc_window_capture` devuelve una imagen de una única ventana fijada y `pc_window_text` usa el OCR integrado de Windows. Ambas operaciones piden autorización de escritorio en cada intento, no hacen clics ni envían teclas, y no restauran ventanas minimizadas.
+- Los procesos protegidos configurables (gestores de contraseñas y monederos) nunca se enumeran ni se capturan. `allow_window_capture` permite apagar toda la función; los perfiles restringidos la mantienen desactivada.
+- Nueva biblioteca `window_tools.py` y pruebas unitarias para búsqueda, múltiples objetivos, liberación, OCR, autorización y prevención de capturas de ventanas protegidas o cubiertas.
+
 ### Changed — permisos fuera de la carpeta
 - `pc_agent_mcp.py`: `pc_shell` detecta más formas de salir de la carpeta designada (rutas en argumentos, variables de entorno y rutas construidas al vuelo) y pide permiso. Pruebas en `tests/test_outside_prompt.py`.
 

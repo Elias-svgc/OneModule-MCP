@@ -24,13 +24,13 @@ const ZS = (() => {
   function toolCategory(name) {
     const n = (name || "").includes("/") ? name.split("/").pop() : (name || "");
     if (n === "list_commands" || n === "list_tools" || n === "list_mcp_servers") return "read";
-    if (/^(pc_system_info|pc_list|pc_read|pc_read_image|pc_glob|pc_grep)$/.test(n)) return "read";
+    if (/^(pc_system_info|pc_list|pc_read|pc_read_image|pc_glob|pc_grep|pc_processes|pc_target_list)$/.test(n)) return "read";
     if (/^(pc_write|pc_edit)$/.test(n)) return "edit";
     if (/^(script_read|script_search|script_grep|search_game_tree|inspect_instance|get_studio_state|get_console_output|list_roblox_studios)$/.test(n))
       return "read";
     if (/^(execute_luau|multi_edit|insert_asset|store_image)$/.test(n)) return "edit";
     if (n === "pc_shell") return "shell";
-    if (n === "screen_capture" || n === "pc_screenshot") return "screen";
+    if (n === "screen_capture" || n === "pc_screenshot" || n === "pc_window_capture" || n === "pc_window_text") return "screen";
     if (/^generate_/.test(n)) return "generate";
     return "tool";
   }
@@ -214,7 +214,9 @@ RULES:
 - Use \`pc_glob\` to find files by name/pattern and \`pc_grep\` to search contents. Do not read a whole large tree file by file when a search will answer the question.
 - \`pc_shell\` runs PowerShell on Windows and bash on other platforms. It is for commands the dedicated tools cannot do (builds, tests, git, package managers). Avoid interactive commands and long-running servers; pass \`cwd\` when the command must run in a specific folder, and a sensible \`timeout_ms\` for slow builds.
 - \`pc_screenshot\` shows you their screen. Use it only when the task needs it; a window asks them every time. If they refuse, do not retry.
+- OPEN PROGRAMS: \`pc_processes\` lists the programs the user has open (window titles included). To look at a program, FIRST fix it with \`pc_target_add\` (its name or part of its window title; you may fix several for one job), then use \`pc_window_capture\` (image) or \`pc_window_text\` (text read from the window; works even if you cannot see images). You can only look at fixed programs, and a window asks the user on EVERY capture - if they refuse, do not retry. Drop programs with \`pc_target_remove\` / \`pc_target_clear\` when the user says so. These tools only LOOK: they cannot click, type or restore a minimized window.
 - SAFETY: \`pc_write\`, \`pc_edit\` and \`pc_shell\` ask the user to confirm in the browser (unless they turned that off for inside-workspace calls). Changes outside the designated folder ALWAYS require explicit user approval. If the user declines, do NOT retry the same call - ask what they want changed. NEVER run destructive or irreversible commands (deleting folders, formatting drives, \`git reset --hard\`, shutdown, registry/system changes, installing global software) unless the user explicitly asked for exactly that.
+- REASON: when a call deletes or changes anything (\`pc_write\`, \`pc_edit\`, or a \`pc_shell\` command that removes, creates, modifies, copies or moves files), add the extra param \`reason\`: ONE short sentence in the user's language saying why. This is the only param allowed beyond the listed ones. Do not add it to read-only or other calls.
 - NEVER send the user's private files, credentials, tokens or personal data to any website or third party. Do not read secrets just because they exist; read only what the task needs.
 
 ━━━ SHARED MAILBOX & HORIZONTAL COORDINATION (multi-AI communication) ━━━
@@ -284,6 +286,20 @@ IMPORTANT: Your very first action is to write \`list_commands\` with no params (
       "Read a local image (PNG, JPEG, WebP, GIF, BMP) and return an MCP image block for visual inspection. Optional crop, grid and max_dim require Pillow or OpenCV in the agent runtime.",
     pc_screenshot:
       "A Windows window asks the user every time. Give a short reason. If they say No or do not answer, do not retry.",
+    pc_processes:
+      "Lists the programs with an open window (process, PID, title). Use filter to narrow it. Protected programs (password managers, wallets) never appear.",
+    pc_target_add:
+      "Fixes an already-open program by name or part of its window title, e.g. 'SOLIDWORKS Visualize 2024'. Fails if it is not open or if several programs match (be more specific). Fix several programs if the job needs them.",
+    pc_target_remove:
+      "Drops one fixed program. Do it when the user says to stop using it.",
+    pc_target_clear:
+      "Drops every fixed program.",
+    pc_target_list:
+      "Shows the fixed programs and whether each is open, minimized or not running.",
+    pc_window_capture:
+      "Screenshot of ONE window of a fixed program. A Windows window asks the user every time; give a short reason and do not retry after a No. With several fixed programs pass name; use title to pick a window of the same program. Needs vision; otherwise use pc_window_text.",
+    pc_window_text:
+      "Reads the text visible in ONE window of a fixed program (Windows OCR) and returns text, so it works without vision. A window asks the user every time. Optional language ('es', 'en-US').",
     pc_write:
       "Creates or replaces the WHOLE file (parent folders are created). Use it for new files or complete rewrites; for small changes prefer pc_edit so the rest of the file stays untouched.",
     pc_edit:
