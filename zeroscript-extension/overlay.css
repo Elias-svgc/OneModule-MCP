@@ -388,6 +388,11 @@ button.zs-site-opt:hover .zs-site-go { opacity: 1; transform: translateX(0); }
 }
 #zs-set-text:focus { outline: none; border-color: rgba(255, 255, 255, 0.28); }
 .zs-set-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.zs-handoff-row { flex-wrap: wrap; gap: 7px; }
+.zs-handoff-row #zs-handoff-copy,
+.zs-handoff-row #zs-handoff-new { padding: 6px 8px; font-size: 11px; }
+.zs-handoff-row #zs-handoff-new { flex: 1 1 118px; }
+.zs-handoff-row #zs-handoff-status { flex-basis: 100%; }
 #zs-set-save, #zs-mcp-add, #zs-handoff-copy, #zs-handoff-new {
   background: rgba(255, 255, 255, 0.09); color: #ededf0;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
@@ -814,6 +819,7 @@ ol.flex-col-reverse > div.w-full:not(.mx-auto) > .zs-chip {
 .zs-banner-t { font-weight: 600; color: #f4f4f6; margin-bottom: 6px; }
 .zs-banner-m { color: #9a9aa2; line-height: 1.5; margin-bottom: 12px; }
 .zs-banner-acts { display: flex; gap: 8px; }
+.zs-banner-acts:has(.zs-banner-handoff) { flex-wrap: wrap; }
 .zs-banner-acts button {
   flex: 1; padding: 7px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px;
   cursor: pointer; font-size: 12px; font-weight: 600;
@@ -823,6 +829,9 @@ ol.flex-col-reverse > div.w-full:not(.mx-auto) > .zs-chip {
 .zs-banner-x:hover { background: rgba(255, 255, 255, 0.06); }
 .zs-banner-primary { background: rgba(255, 255, 255, 0.11); color: #f4f4f6; }
 .zs-banner-primary:hover { background: rgba(255, 255, 255, 0.18); }
+.zs-banner-acts .zs-banner-handoff,
+.zs-banner-acts .zs-banner-handoff-new { flex: 1 1 96px; font-size: 11px; }
+.zs-banner-acts .zs-banner-close { flex: 0 1 auto; }
 /* Setup-tutorial link embedded in the bridge-lost banner (styled like a button,
    sits in the actions row so it never overlaps the alert). */
 .zs-banner-video {

@@ -1553,7 +1553,8 @@
             const hint = P.bootErrorHint ? P.bootErrorHint(errText) : "";
             diag("loop.providerError", { provider: P.id, text: errText.slice(0, 120) });
             ui.banner("warn", `${P.displayName} returned an error`,
-              errText + (hint ? `\n\n${hint}` : ""));
+              errText + (hint ? `\n\n${hint}` : ""),
+              { handoffReason: "provider_error" });
             break;
           }
           if (A.started && amnesiaNudges < MAX_AMNESIA_NUDGES && isBridgeLive() && looksLikeBridgeAmnesia(res.text)) {
@@ -3087,6 +3088,15 @@
            ${sites}
          </section>
          <section class="zs-menu-sec">
+            <div class="zs-sec-label"><span>Continuar en otro chat</span></div>
+            <div class="zs-menu-note">Copia un resumen breve de este chat y de las últimas acciones para continuar en un chat nuevo u otra IA.</div>
+           <div class="zs-set-row zs-handoff-row">
+             <button type="button" id="zs-handoff-copy">Copiar resumen</button>
+             <button type="button" id="zs-handoff-new">Copiar y abrir chat</button>
+             <span id="zs-handoff-status"></span>
+           </div>
+         </section>
+         <section class="zs-menu-sec">
            <div class="zs-sec-label"><span>Support</span></div>
            <button type="button" class="zs-tip-opt zs-tip-kofi" data-u="${KOFI_URL}"><span>Tip on Ko-fi</span><span class="zs-tip-sub">any amount</span></button>
          </section>
@@ -3116,6 +3126,27 @@
       const open = (url) => { try { window.open(url, "_blank", "noopener"); } catch {} menuEl.hidden = true; };
       menuEl.querySelectorAll("button.zs-site-opt, .zs-tip-opt").forEach((b) =>
         b.addEventListener("click", () => open(b.dataset.u)));
+      const handoffCopyBtn = menuEl.querySelector("#zs-handoff-copy");
+      const handoffNewBtn = menuEl.querySelector("#zs-handoff-new");
+      const handoffStatus = menuEl.querySelector("#zs-handoff-status");
+      if (handoffCopyBtn) {
+        handoffCopyBtn.addEventListener("click", async () => {
+          const ok = await copySessionHandoff("manual", false);
+          if (handoffStatus) {
+            handoffStatus.textContent = ok ? "Copiado ✓" : "No se pudo copiar";
+            setTimeout(() => { handoffStatus.textContent = ""; }, 1800);
+          }
+        });
+      }
+      if (handoffNewBtn) {
+        handoffNewBtn.addEventListener("click", async () => {
+          const ok = await copySessionHandoff("manual", true);
+          if (handoffStatus) {
+            handoffStatus.textContent = ok ? "Copiado ✓" : "No se pudo copiar";
+          }
+          if (ok) menuEl.hidden = true;
+        });
+      }
       const ta = menuEl.querySelector("#zs-set-text");
       const saveBtn = menuEl.querySelector("#zs-set-save");
       const status = menuEl.querySelector("#zs-set-status");
@@ -4090,13 +4121,13 @@
       const prompt = collectHandoffPrompt(reason);
       const ok = await copyTextToClipboard(prompt);
       if (ok) {
-        toast(andNewChat ? "Handoff copied — opening new chat…" : "Handoff prompt copied to clipboard");
+        toast(andNewChat ? "Resumen copiado — abriendo un chat nuevo…" : "Resumen copiado al portapapeles");
         diag("handoff.copied", { reason: reason || "manual", chars: prompt.length, newChat: !!andNewChat });
         if (andNewChat) {
           setTimeout(() => { openFreshChat(); }, 300);
         }
       } else {
-        toast("Could not copy handoff prompt");
+        toast("No se pudo copiar el resumen");
       }
       return ok;
     }
@@ -4106,8 +4137,8 @@
       b.className = `zs-banner ${kind}`;
       const handoffReason = opts && opts.handoffReason;
       const handoffBtns = handoffReason
-        ? `<button type="button" class="zs-banner-primary zs-banner-handoff">Copy handoff</button>` +
-          `<button type="button" class="zs-banner-x zs-banner-handoff-new">Copy &amp; New chat</button>`
+        ? `<button type="button" class="zs-banner-primary zs-banner-handoff">Copiar resumen</button>` +
+          `<button type="button" class="zs-banner-x zs-banner-handoff-new">Copiar y abrir</button>`
         : "";
       b.innerHTML = `<div class="zs-banner-t"></div><div class="zs-banner-m"></div>
         <div class="zs-banner-acts">

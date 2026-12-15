@@ -11,6 +11,7 @@ Consolidar el estado actual del repositorio ZeroScriptModify (infraestructura Wi
 ## En curso / Responsable
 - Responsable: Gemini-NeonAlto
 - Fase 1 completada: `comprobar_proyecto.py` sin avisos, `unittest` 14/14 OK y commits locales consolidados.
+- Fase 2 completada: relevo de sesión (`buildHandoffPrompt` exportado en `core/config.js`, sección y listeners **Continuar en otro chat** en `core/main.js`, `handoffReason: "provider_error"` en el banner de error del proveedor y pruebas en `zeroscript-extension/test-handoff.js` pasando).
 
 ## Roblox Studio (Claude, 2026-12-14)
 - Hecho: port del soporte Roblox desde `ZeroScript-Free-master` (ver `CHANGELOG.md`), incluido en el commit local del 2026-12-14 junto con `pc_screenshot`. Respaldo en `backups/roblox-mcp-20261214/`.
@@ -28,6 +29,5 @@ Consolidar el estado actual del repositorio ZeroScriptModify (infraestructura Wi
 - Compatibilidad: Roblox sigue habilitado; Godot y Unity se mantienen deshabilitados por defecto, igual que antes cuando no estaban en `config.json`. Blender y SculptGL no se movieron en esta fase.
 
 ## Pendientes
-- Fase 2: Implementar captura de estado / relevo al portapapeles en `zeroscript-extension/core/main.js` y `core/config.js`, accesible desde menu y banner de `context_limit` / limite de cuota para cuentas gratuitas.
 - Fase 3: Ampliar `tests/test_engines.py` con pruebas HTTP de `engines/sculptgl_mcp.py` y verificar el ciclo completo del puente SculptGL (`background.js` + `providers/sculptgl.js`).
 - Fase 4: Actualizar `PROYECTO.md` y `CHANGELOG.md` con el port 1.9.2, `pc_read_image`, `engines/` y SculptGL.

@@ -398,37 +398,39 @@ ${BT}
     const lastUserRequest = String(info.lastUserRequest || "").trim();
     const recentTurns = Array.isArray(info.recentTurns) ? info.recentTurns : [];
     const recentTools = Array.isArray(info.recentTools) ? info.recentTools : [];
-    const maxChars = Number.isFinite(info.maxChars) ? info.maxChars : 4600;
+    // A caller can lower the clipboard budget for a provider with a small
+    // composer. Honour it exactly, even below the size of the truncation note.
+    const maxChars = Number.isFinite(info.maxChars) ? Math.max(1, Math.floor(info.maxChars)) : 4600;
 
     const reasonLabels = {
-      context_limit: "context or quota limit reached",
-      too_long: "conversation length limit reached",
-      quota_error: "provider quota/rate limit reached",
-      send_failed: "provider stopped accepting messages",
-      manual: "manual handoff",
+      context_limit: "se alcanzó el límite de contexto o cuota",
+      too_long: "se alcanzó el límite de longitud de la conversación",
+      provider_error: "el proveedor mostró un error",
+      send_failed: "el proveedor dejó de aceptar mensajes",
+      manual: "relevo manual",
     };
     const reasonText = reasonLabels[reason] || reason;
 
     const headerLines = [
-      `[${APP_NAME} Session Handoff]`,
-      `Source: ${provider} (${reasonText}) | Captured: ${timestamp}`,
+      `[Resumen para continuar — ${APP_NAME}]`,
+      `Origen: ${provider} (${reasonText}) | Capturado: ${timestamp}`,
     ];
     if (url) headerLines.push(`URL: ${url}`);
 
     const instructions = [
-      "Continue this task seamlessly from the previous chat:",
-      "1. Call `pc_system_info` first to inspect the workspace and recent file changes (last 48h diffs).",
-      "2. If `ESTADO_TAREA.md` or `.zeroscript-memory.md` exist at the workspace root, read them before editing files.",
-      "3. Do NOT redo work already completed on disk; resume directly from the pending goal below.",
+      "Continúa esta tarea desde el chat anterior:",
+      "1. Ejecuta `pc_system_info` primero para revisar el espacio de trabajo y los cambios recientes (diferencias de las últimas 48 h).",
+      "2. Si existen `ESTADO_TAREA.md` o `.zeroscript-memory.md` en la raíz, léelos antes de editar archivos.",
+      "3. No repitas trabajo ya terminado en disco; retoma directamente la tarea pendiente de abajo.",
     ].join("\n");
 
     const sections = [headerLines.join("\n"), instructions];
 
     if (lastUserRequest) {
-      sections.push(`Latest user request:\n${lastUserRequest}`);
+      sections.push(`Último pedido del usuario:\n${lastUserRequest}`);
     }
     if (recentTools.length) {
-      sections.push(`Recent tool actions (most recent last):\n${recentTools.map((t) => `- ${t}`).join("\n")}`);
+      sections.push(`Acciones recientes de herramientas (la última al final):\n${recentTools.map((t) => `- ${t}`).join("\n")}`);
     }
     if (recentTurns.length) {
       const turnLines = [];
@@ -439,13 +441,17 @@ ${BT}
         turnLines.push(`${role}: ${text}`);
       }
       if (turnLines.length) {
-        sections.push(`Recent conversation excerpt:\n${turnLines.join("\n\n")}`);
+        sections.push(`Fragmento reciente del chat:\n${turnLines.join("\n\n")}`);
       }
     }
 
     let out = sections.join("\n\n");
+    const truncationNote = "\n\n[…resumen recortado para que quepa…]";
     if (out.length > maxChars) {
-      out = out.slice(0, Math.max(200, maxChars - 36)).trimEnd() + "\n\n[...handoff truncated for brevity]";
+      // If there is no room for a useful marker, return an exact-length prefix
+      // instead of exceeding the provider's advertised limit.
+      if (maxChars <= truncationNote.length) return out.slice(0, maxChars);
+      out = out.slice(0, maxChars - truncationNote.length).trimEnd() + truncationNote;
     }
     return out;
   }
@@ -465,3 +471,7 @@ ${BT}
     TOOL_NOTES,
   };
 })();
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = ZS;
+}
