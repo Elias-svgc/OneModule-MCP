@@ -6,6 +6,10 @@ El programa funciona en tu propio ordenador. Cuando autorizas a una IA a leer un
 
 > Proyecto Beta, basado en [ZeroScript Free](https://github.com/sebattfg/ZeroScript-Free). Licencia GPL-3.0.
 
+## Chats web compatibles
+
+Puedes usar la extensión con **ChatGPT, Claude, Gemini, Google AI Studio, DeepSeek, Kimi, Qwen, GLM (Z.ai), Grok, Mistral Le Chat, Meta AI** y **Arena**. Abre el chat que prefieras y pídele ayuda con tu proyecto.
+
 ## ¿Qué puede hacer?
 
 - Ayudarte a leer, buscar y organizar archivos de un proyecto.
