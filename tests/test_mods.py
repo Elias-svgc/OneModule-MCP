@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -78,6 +79,33 @@ class ModLoaderTests(unittest.TestCase):
             found, errors = mod_loader.discover_active_mods(mods_dir, Path(tmp) / "approvals.json", lambda *_: True)
             self.assertEqual(found, {})
             self.assertIn("Python command does not compile", errors[0])
+
+    def test_removing_and_restoring_a_mod_folder_keeps_discovery_healthy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mods_dir = Path(tmp) / "mods"
+            mod = mods_dir / "demo"
+
+            def write_mod():
+                mod.mkdir(parents=True)
+                (mod / "mod.json").write_text(
+                    '{"enabled": true, "command": "server.py"}\n', encoding="utf-8")
+                (mod / "server.py").write_text("print('ok')\n", encoding="utf-8")
+
+            write_mod()
+            approvals = Path(tmp) / "approvals.json"
+            found, errors = mod_loader.discover_active_mods(mods_dir, approvals, lambda *_: True)
+            self.assertEqual(errors, [])
+            self.assertIn("demo", found)
+
+            shutil.rmtree(mod)
+            found, errors = mod_loader.discover_active_mods(mods_dir, approvals, lambda *_: False)
+            self.assertEqual(found, {})
+            self.assertEqual(errors, [])
+
+            write_mod()
+            found, errors = mod_loader.discover_active_mods(mods_dir, approvals, lambda *_: False)
+            self.assertEqual(errors, [])
+            self.assertIn("demo", found)
 
 
 class MovedModTests(unittest.TestCase):
