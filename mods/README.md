@@ -1,6 +1,6 @@
 # Mods de ZeroScriptModify
 
-Cada subcarpeta es un programa opcional. El bridge examina `mods/*/mod.json` al arrancar y cuando se pulsa **Restart MCP**. Una carpeta activa aporta un servidor MCP aislado; una carpeta mal formada, incompleta o no aprobada se informa en el log y no afecta a los demás servidores.
+Cada subcarpeta es un programa opcional. El bridge examina `mods/*/mod.json` al arrancar y cuando se pulsa **Restart MCP**. Una carpeta activa aporta un servidor MCP aislado; una carpeta mal formada o incompleta muestra una alerta de Windows con el error, se informa en el log y no afecta a los demás servidores. Rechazar una aprobación no se trata como error.
 
 Un manifiesto por comando tiene esta forma:
 

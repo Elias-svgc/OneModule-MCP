@@ -80,6 +80,25 @@ class ModLoaderTests(unittest.TestCase):
             self.assertEqual(found, {})
             self.assertIn("Python command does not compile", errors[0])
 
+    def test_damage_notification_groups_failures_but_not_user_refusals(self):
+        received: list[tuple[str, str]] = []
+        shown = mod_loader.show_mod_errors(
+            [
+                "bad-json: invalid mod.json (Expecting property name)",
+                "bad-code: Python command does not compile: invalid syntax",
+                "optional: not approved by the user",
+            ],
+            show_dialog=lambda title, text: received.append((title, text)) or True,
+        )
+        self.assertTrue(shown)
+        self.assertEqual(len(received), 1)
+        self.assertIn("bad-json", received[0][1])
+        self.assertIn("bad-code", received[0][1])
+        self.assertNotIn("optional", received[0][1])
+        self.assertIn("Restart MCP", received[0][1])
+        self.assertFalse(mod_loader.show_mod_errors(
+            ["optional: not approved by the user"], show_dialog=lambda *_: True))
+
     def test_removing_and_restoring_a_mod_folder_keeps_discovery_healthy(self):
         with tempfile.TemporaryDirectory() as tmp:
             mods_dir = Path(tmp) / "mods"

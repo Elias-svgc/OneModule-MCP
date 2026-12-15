@@ -50,7 +50,7 @@ Los gestores de contraseñas y monederos configurados en `window_blocked_process
 
 Los programas adicionales viven en `mods/<programa>/`. El bridge lee únicamente sus `mod.json` habilitados al iniciar o al pulsar **Restart MCP**. Un mod nuevo o modificado no se carga hasta que lo apruebas con la ventana de Windows; una carpeta con JSON inválido, archivo faltante o Python con error se omite sin impedir el arranque de los demás.
 
-`mods/.approved.json` guarda las aprobaciones locales y está fuera de Git. Para quitar un programa basta retirar su carpeta; para activarlo, cambia solamente `"enabled"` en su propio `mod.json`, reinicia MCP y acepta la huella mostrada. El transporte actual de mods es MCP por stdio; los mods por URL llegarán en una fase posterior.
+`mods/.approved.json` guarda las aprobaciones locales y está fuera de Git. Para quitar un programa basta retirar su carpeta; para activarlo, cambia solamente `"enabled"` en su propio `mod.json`, reinicia MCP y acepta la huella mostrada. Si un manifiesto, archivo o servidor Python está dañado, Windows muestra una sola alerta con el motivo y el mod se omite; los demás continúan. El transporte actual de mods es MCP por stdio; los mods por URL llegarán en una fase posterior.
 
 ## Mod Roblox Studio
 

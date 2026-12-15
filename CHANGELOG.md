@@ -20,6 +20,7 @@ All notable changes to ZeroScript Modify are documented here.
 ### Changed — Roblox, Godot y Unity como mods
 - Nuevo cargador `mod_loader.py`: el bridge escanea `mods/*/mod.json` al arrancar y al pulsar Restart MCP. Un manifiesto inválido, un archivo faltante o un servidor Python que no compila se registra y se omite sin afectar otros MCP.
 - Un mod habilitado requiere aprobación de Windows para la huella completa de su carpeta. La aprobación local se invalida ante cualquier cambio y se guarda en `mods/.approved.json`, fuera de Git.
+- Cuando un mod está dañado (manifiesto, archivos o sintaxis), el bridge agrupa los motivos en una alerta nativa de Windows; rechazar una aprobación no genera alerta y los demás mods siguen activos.
 - Roblox se mueve a `mods/roblox/`; Godot y Unity, con sus plugins e instaladores, a `mods/godot/` y `mods/unity/`. Roblox conserva su estado activo; Godot y Unity están desactivados por defecto para no iniciar conexiones que antes no figuraban en `config.json`.
 - `mcp_base.py` pasa a la raíz como código común. `engines/setup_engines.py` queda limitado a Blender, y Blender/SculptGL importan la nueva ubicación.
 

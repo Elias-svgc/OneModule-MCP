@@ -138,6 +138,57 @@ def ask_mod_approval(mod_id: str, folder: Path, digest: str) -> bool:
         return False
 
 
+def _damaged_mod_errors(errors: list[str]) -> list[str]:
+    """Separa fallos del mod de una aprobacion que el usuario simplemente nego."""
+    return [str(error) for error in errors if not str(error).endswith("not approved by the user")]
+
+
+def _show_windows_error(title: str, text: str) -> bool:
+    """Muestra un aviso informativo sin bloquear el arranque indefinidamente."""
+    if os.name != "nt" or os.environ.get("ZS_MOD_ERROR_DIALOG", "").strip().casefold() in {
+        "0", "false", "no", "off",
+    }:
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        message_box = ctypes.WinDLL("user32", use_last_error=True).MessageBoxTimeoutW
+        message_box.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                                wintypes.UINT, wintypes.WORD, wintypes.DWORD]
+        message_box.restype = ctypes.c_int
+        # OK | error icon | always on top | foreground. Si nadie responde en
+        # un minuto, el bridge sigue funcionando con los mods sanos.
+        flags = 0x0 | 0x10 | 0x40000 | 0x10000
+        message_box(None, text, title, flags, 0, 60_000)
+        return True
+    except Exception:
+        return False
+
+
+def show_mod_errors(errors: list[str], show_dialog: Callable[[str, str], bool] | None = None) -> bool:
+    """Avisa en Windows si un mod esta dañado, sin alertar por un rechazo normal.
+
+    Todos los errores se agrupan en una sola ventana para que varios mods
+    defectuosos no generen una cascada de dialogs durante un reinicio.
+    """
+    damaged = _damaged_mod_errors(errors)
+    if not damaged:
+        return False
+    shown = damaged[:12]
+    extra = len(damaged) - len(shown)
+    detail = "\n".join(f"- {error}" for error in shown)
+    if extra:
+        detail += f"\n- ... y {extra} error(es) mas; revisa logs\\bridge_debug.log"
+    text = (
+        "ZeroScript no cargo uno o mas mods porque estan dañados o mal configurados.\n\n"
+        f"{detail}\n\n"
+        "Los demas mods y herramientas siguen funcionando. Corrige la carpeta del mod "
+        "y pulsa Restart MCP para volver a escanearla."
+    )
+    return (show_dialog or _show_windows_error)("ZeroScript - Mod no cargado", text)
+
+
 def _validate_mod(folder: Path, raw: Any) -> tuple[ModSpec | None, str | None]:
     mod_id = folder.name
     if not _MOD_ID_RE.fullmatch(mod_id):

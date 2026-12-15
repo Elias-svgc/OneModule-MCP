@@ -32,7 +32,7 @@ import threading
 import time
 from pathlib import Path
 
-from mod_loader import MODS_DIR, ask_mod_approval, discover_active_mods
+from mod_loader import MODS_DIR, ask_mod_approval, discover_active_mods, show_mod_errors
 
 try:
     import websockets
@@ -879,6 +879,7 @@ class MCPManager:
         mods, self.mod_errors = discover_active_mods(self.mods_dir, approve=self.mod_approve)
         for detail in self.mod_errors:
             log(f"[mods] skipped {detail}", "yl")
+        show_mod_errors(self.mod_errors)
         for sid, mod in mods.items():
             if sid in servers:
                 log(f"[mods] skipped {sid}: conflicts with config.json server id", "yl")
