@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Gestor CLI para configurar los servidores MCP y plugins de Blender, Godot y Unity."""
+"""Gestor CLI del motor Blender que permanece en ``engines/``.
+
+Godot y Unity son mods autocontenidos: sus servidores, plugins e instaladores
+viven en ``mods/godot`` y ``mods/unity`` y no se importan desde aqui.
+"""
 
 from __future__ import annotations
 
@@ -22,9 +26,6 @@ for _p in (ENGINES_DIR, ROOT_DIR):
         sys.path.insert(0, str(_p))
 
 import blender_mcp  # noqa: E402
-import godot_mcp  # noqa: E402
-import launch_studio_mcp  # noqa: E402
-import unity_mcp  # noqa: E402
 
 ENGINE_SPECS: dict[str, dict[str, Any]] = {
     "blender": {
@@ -34,30 +35,6 @@ ENGINE_SPECS: dict[str, dict[str, Any]] = {
         "find_exe": blender_mcp.find_blender_exe,
         "ping": lambda: blender_mcp.CLIENT.ping(timeout=1.0),
         "plugin_src": ENGINES_DIR / "plugins" / "blender_zeroscript_bridge.py",
-    },
-    "godot": {
-        "command": "engines/godot_mcp.py",
-        "args": [],
-        "port": godot_mcp.DEFAULT_PORT,
-        "find_exe": godot_mcp.find_godot_exe,
-        "ping": lambda: godot_mcp.CLIENT.ping(timeout=1.0),
-        "plugin_src": ENGINES_DIR / "plugins" / "godot_zeroscript_bridge",
-    },
-    "unity": {
-        "command": "engines/unity_mcp.py",
-        "args": [],
-        "port": unity_mcp.DEFAULT_PORT,
-        "find_exe": unity_mcp.find_unity_exe,
-        "ping": lambda: unity_mcp.CLIENT.ping(timeout=1.0),
-        "plugin_src": ENGINES_DIR / "plugins" / "unity_zeroscript_bridge" / "Editor" / "ZeroScriptBridge.cs",
-    },
-    "roblox": {
-        "command": "launch_studio_mcp.py",
-        "args": [],
-        "port": 13469,
-        "find_exe": lambda: str(launch_studio_mcp.find_studio_mcp()) if launch_studio_mcp.find_studio_mcp() else None,
-        "ping": lambda: (False, "Gestionado por StudioMCP.exe (puerto 13469)"),
-        "plugin_src": ROOT_DIR / "launch_studio_mcp.py",
     },
 }
 
@@ -89,7 +66,7 @@ def parse_engine_list(raw: list[str]) -> list[str]:
     for item in raw:
         key = item.strip().lower()
         if key not in ENGINE_SPECS:
-            raise ValueError(f"Motor desconocido: {item!r}. Usa: blender, godot, unity o all")
+            raise ValueError(f"Motor desconocido: {item!r}. Usa: blender o all")
         if key not in selected:
             selected.append(key)
     return selected
@@ -139,29 +116,6 @@ def disable_engines(engines: list[str], config_path: Path = CONFIG_PATH) -> list
     return removed
 
 
-def install_godot_plugin(project_dir: Path) -> Path:
-    project_dir = project_dir.resolve()
-    if not (project_dir / "project.godot").exists():
-        raise FileNotFoundError(f"No se encontro project.godot en {project_dir}")
-    dst = project_dir / "addons" / "zeroscript_bridge"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(ENGINE_SPECS["godot"]["plugin_src"], dst)
-    return dst
-
-
-def install_unity_plugin(project_dir: Path) -> Path:
-    project_dir = project_dir.resolve()
-    if not (project_dir / "Assets").is_dir():
-        raise FileNotFoundError(f"No se encontro la carpeta Assets/ en {project_dir}")
-    dst_dir = project_dir / "Assets" / "Editor"
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = dst_dir / "ZeroScriptBridge.cs"
-    shutil.copy2(ENGINE_SPECS["unity"]["plugin_src"], dst)
-    return dst
-
-
 def install_blender_addon(target_dir: Path | None = None) -> list[Path]:
     src = ENGINE_SPECS["blender"]["plugin_src"]
     installed: list[Path] = []
@@ -196,23 +150,17 @@ def install_blender_addon(target_dir: Path | None = None) -> list[Path]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Configura los servidores MCP y plugins de Blender, Godot y Unity para ZeroScriptModify."
+        description="Configura el servidor MCP y plugin de Blender para ZeroScriptModify."
     )
     sub = parser.add_subparsers(dest="action", required=True)
 
     sub.add_parser("status", help="Muestra estado de registro, ejecutables detectados y conexion TCP")
 
     p_en = sub.add_parser("enable", help="Registra uno o varios motores en config.json")
-    p_en.add_argument("engines", nargs="*", default=["all"], help="blender, godot, unity o all")
+    p_en.add_argument("engines", nargs="*", default=["all"], help="blender o all")
 
     p_dis = sub.add_parser("disable", help="Quita uno o varios motores de config.json")
-    p_dis.add_argument("engines", nargs="*", default=["all"], help="blender, godot, unity o all")
-
-    p_ig = sub.add_parser("install-godot", help="Copia el EditorPlugin en res://addons/zeroscript_bridge/")
-    p_ig.add_argument("project_dir", help="Carpeta raiz del proyecto Godot (con project.godot)")
-
-    p_iu = sub.add_parser("install-unity", help="Copia ZeroScriptBridge.cs en Assets/Editor/")
-    p_iu.add_argument("project_dir", help="Carpeta raiz del proyecto Unity (con Assets/)")
+    p_dis.add_argument("engines", nargs="*", default=["all"], help="blender o all")
 
     p_ib = sub.add_parser("install-blender", help="Copia el addon a la carpeta scripts/addons de Blender")
     p_ib.add_argument("--dir", dest="target_dir", default="", help="Carpeta addons opcional")
@@ -237,16 +185,6 @@ def main(argv: list[str] | None = None) -> int:
         selected = parse_engine_list(args.engines)
         removed = disable_engines(selected)
         print(f"Eliminados de config.json: {', '.join(removed) if removed else '(ninguno)'}")
-        return 0
-    if args.action == "install-godot":
-        dst = install_godot_plugin(Path(args.project_dir))
-        print(f"Plugin de Godot instalado en: {dst}")
-        print("Activalo en Proyecto > Configuracion del Proyecto > Plugins > ZeroScript Bridge.")
-        return 0
-    if args.action == "install-unity":
-        dst = install_unity_plugin(Path(args.project_dir))
-        print(f"Bridge de Unity instalado en: {dst}")
-        print("Unity lo compilara automaticamente y escuchara en 127.0.0.1:17623.")
         return 0
     if args.action == "install-blender":
         target = Path(args.target_dir) if args.target_dir else None

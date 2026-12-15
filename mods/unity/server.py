@@ -5,7 +5,7 @@
 
 Soporta dos modos complementarios:
   1. En vivo (live): conecta por TCP local (127.0.0.1:17623) al script Editor
-     engines/plugins/unity_zeroscript_bridge/Editor/ZeroScriptBridge.cs.
+     mods/unity/plugin/Editor/ZeroScriptBridge.cs.
   2. Batchmode (CLI): ejecuta Unity.exe -batchmode -quit para builds,
      compilaciones o metodos estaticos sin intervencion manual.
 """
@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+ROOT_DIR = SCRIPT_DIR.parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from mcp_base import (
     EngineTCPClient,
@@ -35,7 +36,7 @@ DEFAULT_HOST = os.environ.get("ZS_UNITY_HOST", "127.0.0.1")
 DEFAULT_PORT = int(os.environ.get("ZS_UNITY_PORT", "17623"))
 
 ADDON_HINT = (
-    "Copy engines/plugins/unity_zeroscript_bridge/Editor/ZeroScriptBridge.cs into "
+    "Copy mods/unity/plugin/Editor/ZeroScriptBridge.cs into "
     "your Unity project at Assets/Editor/ZeroScriptBridge.cs. Unity compiles it "
     "automatically and starts listening on 127.0.0.1:17623 (Tools > ZeroScript Bridge). "
     "Or use unity_run_batchmode for CLI mode."
@@ -72,7 +73,7 @@ def tool_status(_args: dict[str, Any]) -> str:
         "live_info": info if alive else None,
         "live_error": None if alive else info,
         "unity_executable": exe,
-        "plugin_path": str((SCRIPT_DIR / "plugins" / "unity_zeroscript_bridge" / "Editor" / "ZeroScriptBridge.cs").resolve()),
+        "plugin_path": str((SCRIPT_DIR / "plugin" / "Editor" / "ZeroScriptBridge.cs").resolve()),
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 

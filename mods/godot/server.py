@@ -5,7 +5,7 @@
 
 Soporta dos modos complementarios:
   1. En vivo (live): conecta por TCP local (127.0.0.1:17622) al EditorPlugin
-     engines/plugins/godot_zeroscript_bridge/ dentro del editor de Godot.
+     mods/godot/plugin/ dentro del editor de Godot.
   2. Headless (CLI): ejecuta godot --headless para validar proyectos, escenas
      o ejecutar scripts GDScript sin abrir la interfaz.
 """
@@ -20,8 +20,9 @@ from pathlib import Path
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+ROOT_DIR = SCRIPT_DIR.parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from mcp_base import (
     EngineTCPClient,
@@ -36,7 +37,7 @@ DEFAULT_HOST = os.environ.get("ZS_GODOT_HOST", "127.0.0.1")
 DEFAULT_PORT = int(os.environ.get("ZS_GODOT_PORT", "17622"))
 
 ADDON_HINT = (
-    "Copy engines/plugins/godot_zeroscript_bridge into your Godot project at "
+    "Copy mods/godot/plugin into your Godot project at "
     "res://addons/zeroscript_bridge/ and enable 'ZeroScript Bridge' under "
     "Project > Project Settings > Plugins. Or use godot_run_headless for CLI mode."
 )
@@ -79,7 +80,7 @@ def tool_status(_args: dict[str, Any]) -> str:
         "live_info": info if alive else None,
         "live_error": None if alive else info,
         "godot_executable": exe,
-        "plugin_path": str((SCRIPT_DIR / "plugins" / "godot_zeroscript_bridge").resolve()),
+        "plugin_path": str((SCRIPT_DIR / "plugin").resolve()),
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 

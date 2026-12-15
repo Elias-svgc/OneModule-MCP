@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# launch_studio_mcp.py
+# mods/roblox/server.py
 # ──────────────────────────────────────────────────────────────────────────
 #  Robust launcher for Roblox's StudioMCP.exe (the Studio MCP studio server).
 #

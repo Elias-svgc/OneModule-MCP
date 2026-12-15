@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Pruebas de los servidores MCP y setup para Blender, Godot y Unity."""
+"""Pruebas del servidor MCP y setup de Blender que permanece en engines/."""
 
 from __future__ import annotations
 
@@ -91,8 +91,8 @@ def _mcp_roundtrip(script: Path, requests: list[dict], env_extra: dict[str, str]
 
 
 class EngineMCPTests(unittest.TestCase):
-    def test_all_engine_servers_check_cli(self):
-        for script_name in ("blender_mcp.py", "godot_mcp.py", "unity_mcp.py"):
+    def test_blender_server_check_cli(self):
+        for script_name in ("blender_mcp.py",):
             proc = subprocess.run(
                 [sys.executable, str(ENGINES_DIR / script_name), "--check"],
                 capture_output=True,
@@ -103,11 +103,9 @@ class EngineMCPTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, f"{script_name} --check fallo: {proc.stderr}")
             self.assertIn("Result: OK", proc.stdout)
 
-    def test_all_engine_servers_mcp_handshake_and_tools_list(self):
+    def test_blender_server_mcp_handshake_and_tools_list(self):
         expected = {
             "blender_mcp.py": {"blender_status", "blender_get_scene", "blender_execute_python", "blender_render_viewport"},
-            "godot_mcp.py": {"godot_status", "godot_get_scene_tree", "godot_add_node", "godot_capture_viewport"},
-            "unity_mcp.py": {"unity_status", "unity_get_hierarchy", "unity_write_script", "unity_capture_scene"},
         }
         for script_name, required_tools in expected.items():
             responses = _mcp_roundtrip(
@@ -174,33 +172,16 @@ class EngineMCPTests(unittest.TestCase):
             tmp_path = Path(tmp)
             cfg_path = tmp_path / "config.json"
 
-            added = setup_engines.enable_engines(["blender", "godot", "unity"], config_path=cfg_path)
-            self.assertEqual(added, ["blender", "godot", "unity"])
+            added = setup_engines.enable_engines(["blender"], config_path=cfg_path)
+            self.assertEqual(added, ["blender"])
             cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
             self.assertIn("pc", cfg["mcpServers"])
             self.assertEqual(cfg["mcpServers"]["blender"]["command"], "engines/blender_mcp.py")
-            self.assertEqual(cfg["mcpServers"]["godot"]["command"], "engines/godot_mcp.py")
-            self.assertEqual(cfg["mcpServers"]["unity"]["command"], "engines/unity_mcp.py")
 
-            removed = setup_engines.disable_engines(["unity"], config_path=cfg_path)
-            self.assertEqual(removed, ["unity"])
+            removed = setup_engines.disable_engines(["blender"], config_path=cfg_path)
+            self.assertEqual(removed, ["blender"])
             cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-            self.assertNotIn("unity", cfg["mcpServers"])
-            self.assertIn("blender", cfg["mcpServers"])
-
-            # Installers against dummy project trees
-            godot_proj = tmp_path / "godot_game"
-            godot_proj.mkdir()
-            (godot_proj / "project.godot").write_text("[application]\n", encoding="utf-8")
-            g_dst = setup_engines.install_godot_plugin(godot_proj)
-            self.assertTrue((g_dst / "plugin.cfg").is_file())
-            self.assertTrue((g_dst / "zeroscript_bridge.gd").is_file())
-
-            unity_proj = tmp_path / "unity_game"
-            (unity_proj / "Assets").mkdir(parents=True)
-            u_dst = setup_engines.install_unity_plugin(unity_proj)
-            self.assertTrue(u_dst.is_file())
-            self.assertEqual(u_dst.name, "ZeroScriptBridge.cs")
+            self.assertNotIn("blender", cfg["mcpServers"])
 
             blender_addons = tmp_path / "blender_addons"
             b_paths = setup_engines.install_blender_addon(target_dir=blender_addons)

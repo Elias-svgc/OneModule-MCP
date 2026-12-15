@@ -57,7 +57,10 @@ El bridge lanza un proceso `pc_agent_mcp.py --agent <NombreDeLaWeb> --alias <pro
 | `pc_agent_mcp.py` (1577 líneas) | Servidor MCP por stdio con 12 herramientas (`pc_*` y `msg_*`), `allow_write` y rutas relativas |
 | `pc_agent_mcp.cmd` | Lanzador de `pc_agent_mcp.py` para clientes MCP (busca `runtime\python\`, `py -3` o `python`) |
 | `pc_agent_config.json` | Permisos y límites del agente (`workspace: "."`, `allow_shell`, `allow_write`, buzón) |
-| `config.json` | Servidores MCP que arranca el bridge (hoy solo `pc`) |
+| `config.json` | Servidores MCP base que arranca el bridge (`pc` y los addons base); los programas opcionales no se registran aquí |
+| `mods\` | Programas opcionales autocontenidos. El bridge lee sus `mod.json` habilitados, valida su código y pide aprobación local de Windows antes de iniciarlos. Actualmente: `roblox`, `godot` y `unity` |
+| `mod_loader.py` | Valida manifiestos de mods, calcula la huella de cada carpeta y guarda las aprobaciones locales en `mods\.approved.json` |
+| `mcp_base.py` | Base compartida por los servidores MCP de motores, fuera de `mods/` para no duplicarla |
 | `mailbox_store.py` | Lógica común del buzón: validar, leer, escribir, marcar leído, archivar |
 | `despertar.py` / `despertar.bat` | Despertar a otra IA; el bridge lo vigila solo y la `.bat` es el atajo manual |
 | `despertar_config.json` | Destinos del despertar, presupuesto y prompt fijo |
@@ -78,7 +81,7 @@ El bridge lanza un proceso `pc_agent_mcp.py --agent <NombreDeLaWeb> --alias <pro
 ### 4.1 `bridge.py` (versión 2.2.0)
 
 - Escucha en `ws://127.0.0.1:17613` (puerto cambiable con `ZS_BRIDGE_PORT`).
-- Arranca los servidores de `config.json` como procesos hijos por stdio. Un hilo lector por
+- Arranca los servidores base de `config.json` y los mods aprobados como procesos hijos por stdio. Un hilo lector por
   servidor, respuestas emparejadas por id de JSON-RPC, stderr drenado, reinicio automático y reintento
   de la llamada fallida.
 - Mensajes que acepta de la extensión: `ping`, `list_tools`, `call_tool`,
@@ -90,6 +93,7 @@ El bridge lanza un proceso `pc_agent_mcp.py --agent <NombreDeLaWeb> --alias <pro
   compartido opcional `ZS_BRIDGE_TOKEN` (validado con `hmac.compare_digest` vía `?token=`, `Bearer` o
   `X-ZS-Token`) y orígenes adicionales con `ZS_BRIDGE_ALLOWED_ORIGINS`.
 - Registro en `logs\bridge_debug.log` (se añade siempre, nunca se trunca).
+- **Mods:** al inicio y al pulsar Restart MCP, valida `mods/*/mod.json`. Cada mod habilitado usa un proceso separado; si falta un archivo, el JSON no es válido, el Python no compila o el usuario rechaza la versión, se omite sin entrar en el vigilante de reinicios. La aprobación identifica la huella exacta de la carpeta y se invalida con cualquier cambio.
 
 ### 4.2 `pc_agent_mcp.py` (versión 2.3.0)
 

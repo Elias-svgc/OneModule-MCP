@@ -30,6 +30,9 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
+
+from mod_loader import MODS_DIR, ask_mod_approval, discover_active_mods
 
 try:
     import websockets
@@ -414,27 +417,29 @@ def _reclaim_bridge_port():
     return True
 
 
-def _read_config():
-    if os.path.exists(CONFIG_PATH):
+def _read_config(path=CONFIG_PATH):
+    path = str(path)
+    if os.path.exists(path):
         try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
             if isinstance(cfg, dict):
                 cfg.setdefault("mcpServers", {})
                 return cfg
         except Exception as e:
-            log(f"config.json unreadable ({e}) - starting from a fresh one", "yl")
+            log(f"{os.path.basename(path)} unreadable ({e}) - starting from a fresh one", "yl")
     return {"mcpServers": {
         PRIMARY_SERVER_ID: {"command": "pc_agent_mcp.py", "args": []},
     }}
 
 
-def _write_config(cfg):
+def _write_config(cfg, path=CONFIG_PATH):
     """Atomic write so a crash mid-write never leaves a truncated config.json."""
-    tmp = CONFIG_PATH + ".tmp"
+    path = str(path)
+    tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
-    os.replace(tmp, CONFIG_PATH)
+    os.replace(tmp, path)
 
 
 def config_add_server(server_id, command, args=None, env=None):
@@ -605,7 +610,7 @@ class MCPClient:
                     # it doesn't just look like an endless silent restart loop.
                     self.start_error = (
                         f"command not found: '{cmd[0]}' - is it installed and on PATH? "
-                        f"(configured for server '{self.id}' in config.json)"
+                        f"(configured for server '{self.id}')"
                     )
                     log(f"[{self.id}] {self.start_error}", "rd")
                     raise
@@ -853,9 +858,13 @@ def roblox_public_schema(name, schema):
 #  MANAGER  - aggregates every MCP server, routes by tool name.
 # ══════════════════════════════════════════════════════════════════════════
 class MCPManager:
-    def __init__(self):
+    def __init__(self, config_path=CONFIG_PATH, mods_dir=MODS_DIR, mod_approve=ask_mod_approval):
         self.clients = {}          # server_id -> MCPClient
         self.specs = {}            # server_id -> {command, args, env}
+        self.config_path = str(config_path)
+        self.mods_dir = Path(mods_dir)
+        self.mod_approve = mod_approve
+        self.mod_errors = []
         self.agent_clients = {}    # (server_id, agent_key) -> MCPClient dedicado por IA
         self.tab_agents = {}       # (server_id, tab_id) -> (agent_key, effective_agent_name)
         self.roblox_studio = {}    # str(tab_id) -> last studio_id that tab chose
@@ -864,7 +873,17 @@ class MCPManager:
         self.index_lock = threading.Lock()
 
     def load_config(self):
-        servers = _read_config().get("mcpServers", {}) or {}
+        self.clients.clear()
+        self.specs.clear()
+        servers = dict(_read_config(self.config_path).get("mcpServers", {}) or {})
+        mods, self.mod_errors = discover_active_mods(self.mods_dir, approve=self.mod_approve)
+        for detail in self.mod_errors:
+            log(f"[mods] skipped {detail}", "yl")
+        for sid, mod in mods.items():
+            if sid in servers:
+                log(f"[mods] skipped {sid}: conflicts with config.json server id", "yl")
+                continue
+            servers[sid] = {"command": mod.command, "args": mod.args, "env": mod.env}
         for sid, spec in servers.items():
             cmd = spec.get("command")
             args = list(spec.get("args") or [])
@@ -1104,6 +1123,16 @@ class MCPManager:
         return target.call_tool(real_name, arguments, timeout)
 
     def restart(self, server_id=None):
+        if not server_id:
+            # The popup's Restart MCP command is the explicit rescan point for
+            # mods/: stop old children first, then validate and load the current
+            # manifests. Invalid/unapproved folders produce no client, so the
+            # watchdog cannot place them in an endless restart loop.
+            self.stop_all_clients()
+            self.roblox_studio.clear()
+            self.load_config()
+            self.start_all()
+            return
         targets = [self.clients[server_id]] if server_id and server_id in self.clients else list(self.clients.values())
         for client in targets:
             try:

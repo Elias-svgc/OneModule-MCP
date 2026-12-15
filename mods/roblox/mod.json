@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "command": "server.py",
+  "args": [],
+  "description": "Roblox StudioMCP launcher"
+}

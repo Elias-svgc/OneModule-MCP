@@ -46,16 +46,24 @@ Una IA puede buscar un programa que ya tengas abierto por el nombre del proceso 
 
 Los gestores de contraseñas y monederos configurados en `window_blocked_processes` nunca aparecen ni se pueden fijar. Para desactivar por completo la función, usa `"allow_window_capture": false` en `pc_agent_config.json`. La configuración inicial permite como máximo cinco objetivos y expone la lista bloqueada para que puedas ampliarla.
 
-## Roblox Studio (opcional)
+## Mods opcionales
 
-- Servidor `roblox` en `config.json` (`launch_studio_mcp.py`). Abre un lugar en Studio y activa el servidor MCP en los ajustes del Assistant.
+Los programas adicionales viven en `mods/<programa>/`. El bridge lee únicamente sus `mod.json` habilitados al iniciar o al pulsar **Restart MCP**. Un mod nuevo o modificado no se carga hasta que lo apruebas con la ventana de Windows; una carpeta con JSON inválido, archivo faltante o Python con error se omite sin impedir el arranque de los demás.
+
+`mods/.approved.json` guarda las aprobaciones locales y está fuera de Git. Para quitar un programa basta retirar su carpeta; para activarlo, cambia solamente `"enabled"` en su propio `mod.json`, reinicia MCP y acepta la huella mostrada. El transporte actual de mods es MCP por stdio; los mods por URL llegarán en una fase posterior.
+
+## Mod Roblox Studio
+
+- `mods/roblox/` conserva el servidor activo que antes figuraba en `config.json`. Abre un lugar en Studio y activa el servidor MCP en los ajustes del Assistant.
 - La extensión acepta bloques `###LUA###` (`:Server` / `:Client`); `list_commands {"server":"roblox"}` devuelve la guía y las herramientas.
 - El puente completa `studio_id` y `datamodel_type`; con varios Studio abiertos pide elegir uno y lo recuerda por pestaña.
 - Estado: puente y parser probados en vivo en solo lectura; falta probarlo desde la extensión en el navegador. El indicador de Studio en el popup no está portado.
 
-## Otros motores
+## Mods Godot y Unity
 
-En `engines/` hay puentes MCP para Blender, Godot y Unity ([engines/README.md](engines/README.md)) y para SculptGL (`engines/sculptgl_mcp.py`).
+Los puentes, plugins e instaladores de Godot y Unity se movieron respectivamente a `mods/godot/` y `mods/unity/`. Ambos vienen desactivados para conservar el comportamiento anterior: cambia `"enabled": false` a `true` dentro de su `mod.json`, pulsa **Restart MCP** y aprueba el mod para activarlo. Las instrucciones de instalación están en los `README.md` de cada carpeta.
+
+Blender y SculptGL siguen por ahora en `engines/` ([engines/README.md](engines/README.md)).
 
 ## Instalación rápida (portable)
 
@@ -87,5 +95,6 @@ node zeroscript-extension\test-chatgpt.js
 ## Documentación adicional
 
 - Arquitectura interna y detalles técnicos: [PROYECTO.md](PROYECTO.md)
+- Sistema y manifiestos de programas opcionales: [mods/README.md](mods/README.md)
 - Configuración de clientes MCP de escritorio: [MCP_CLIENTS.md](MCP_CLIENTS.md)
 - Historial de cambios: [CHANGELOG.md](CHANGELOG.md)

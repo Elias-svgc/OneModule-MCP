@@ -17,7 +17,8 @@ Revisa:
   6. Que `ZS_BRIDGE_EXTENSION_ID` en los lanzadores coincida con el ID que
      Chrome deriva de la ruta actual (la carpeta puede cambiar de nombre).
   7. Que la extension siga incluyendo las herramientas del agente de PC.
-  8. Que los .bat/.cmd usen finales de linea CRLF (cmd.exe falla con goto/call
+  8. Que los mods tengan manifiestos JSON validos y codigo Python compilable.
+  9. Que los .bat/.cmd usen finales de linea CRLF (cmd.exe falla con goto/call
      de etiquetas en archivos LF).
 
 Devuelve 0 si todo esta bien y 1 si hay algun problema.
@@ -43,16 +44,15 @@ PY_FILES = [
     "vigilante_cambios.py",
     "limpiar_buzon.py",
     "chat-local/server.py",
-    "launch_studio_mcp.py",
-    "engines/mcp_base.py",
+    "mod_loader.py",
+    "mcp_base.py",
     "engines/blender_mcp.py",
-    "engines/godot_mcp.py",
-    "engines/unity_mcp.py",
     "engines/sculptgl_mcp.py",
     "engines/setup_engines.py",
     "comprobar_proyecto.py",
     "tests/test_zeroscript.py",
     "tests/test_engines.py",
+    "tests/test_mods.py",
 ]
 
 JSON_FILES = {
@@ -61,6 +61,9 @@ JSON_FILES = {
     "despertar_config.example.json": ["enabled", "watch", "targets"],
     "zeroscript-extension/manifest.json": ["manifest_version", "name", "version", "content_scripts"],
     "config.json": [],
+    "mods/roblox/mod.json": ["enabled", "command"],
+    "mods/godot/mod.json": ["enabled", "command"],
+    "mods/unity/mod.json": ["enabled", "command"],
 }
 
 OBLIGATORIOS = [
@@ -72,6 +75,11 @@ OBLIGATORIOS = [
     "README-ALPHA.md",
     "zeroscript-extension/manifest.json",
     "chat-local/server.py",
+    "mod_loader.py",
+    "mcp_base.py",
+    "mods/roblox/server.py",
+    "mods/godot/server.py",
+    "mods/unity/server.py",
 ]
 
 # Rutas personales tipicas de este equipo. Se avisa, no se falla: los .example
@@ -86,7 +94,14 @@ ARCHIVOS_EXCLUIDOS_RUTAS = {
 
 
 def revisar_python():
-    for rel in PY_FILES:
+    python_files = list(PY_FILES)
+    mods = ROOT / "mods"
+    if mods.is_dir():
+        python_files.extend(
+            p.relative_to(ROOT).as_posix() for p in mods.rglob("*.py")
+            if "__pycache__" not in p.parts
+        )
+    for rel in dict.fromkeys(python_files):
         p = ROOT / rel
         if not p.exists():
             AVISOS.append(f"falta (opcional?): {rel}")

@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "command": "server.py",
+  "args": [],
+  "description": "Godot 4 MCP bridge"
+}

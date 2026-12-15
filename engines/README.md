@@ -1,6 +1,6 @@
-# ZeroScriptModify — Puentes MCP para Motores (Blender, Godot y Unity)
+# ZeroScriptModify — Puente MCP de Blender
 
-Esta carpeta contiene servidores MCP locales (100 % biblioteca estandar de Python, compatibles con el Python embebido de `runtime/python/`) y los plugins de editor para controlar **Blender**, **Godot 4** y **Unity** desde ZeroScriptModify.
+Esta carpeta conserva el servidor MCP y el plugin de **Blender**. Godot y Unity son ahora mods autocontenidos en `mods/godot/` y `mods/unity/`; Roblox Studio está en `mods/roblox/`.
 
 ## Arquitectura
 
@@ -9,8 +9,6 @@ Cada motor tiene un servidor MCP por `stdio` que `bridge.py` lanza desde `config
 | Motor | Servidor MCP | Puerto TCP local | Plugin del editor | Modo sin GUI (CLI) |
 |---|---|---|---|---|
 | **Blender** | `engines/blender_mcp.py` | `17621` | `engines/plugins/blender_zeroscript_bridge.py` | `blender_run_headless` |
-| **Godot 4** | `engines/godot_mcp.py` | `17622` | `engines/plugins/godot_zeroscript_bridge/` | `godot_run_headless` |
-| **Unity** | `engines/unity_mcp.py` | `17623` | `engines/plugins/unity_zeroscript_bridge/Editor/ZeroScriptBridge.cs` | `unity_run_batchmode` |
 
 ## 1. Registrar los servidores MCP en `config.json`
 
@@ -20,12 +18,11 @@ Desde la raiz del proyecto:
 # Ver estado actual (registro, ejecutables detectados y conexion TCP)
 python engines/setup_engines.py status
 
-# Activar todos (o elegir solo uno/varios: blender godot unity)
-python engines/setup_engines.py enable all
-python engines/setup_engines.py enable blender godot
+# Activar Blender
+python engines/setup_engines.py enable blender
 
-# Quitar del registro
-python engines/setup_engines.py disable unity
+# Quitar Blender del registro
+python engines/setup_engines.py disable blender
 ```
 
 Despues de modificar `config.json`, reinicia `bridge.py` (o usa **Restart MCP** en la extension). En el chat la IA podra listar los servidores con `list_mcp_servers` y consultar las herramientas de cada motor con `list_commands`.
@@ -37,15 +34,9 @@ Despues de modificar `config.json`, reinicia `bridge.py` (o usa **Restart MCP** 
 - Manual: en Blender abre **Edit > Preferences > Add-ons > Install...**, selecciona `engines/plugins/blender_zeroscript_bridge.py` y activa **ZeroScriptModify Live Bridge**.
 - El panel aparece en la vista 3D (**tecla N > pestana ZeroScript**). Al activarse empieza a escuchar en `127.0.0.1:17621`.
 
-### Godot 4
-- Automatico: `python engines/setup_engines.py install-godot "RUTA_DEL_PROYECTO"`
-- Manual: copia `engines/plugins/godot_zeroscript_bridge/` dentro del proyecto como `res://addons/zeroscript_bridge/`.
-- En Godot abre **Proyecto > Configuracion del Proyecto > Plugins** y activa **ZeroScript Bridge** (`127.0.0.1:17622`).
+### Godot 4 y Unity
 
-### Unity (2021.3+ / 2022.3+ / Unity 6)
-- Automatico: `python engines/setup_engines.py install-unity "RUTA_DEL_PROYECTO"`
-- Manual: copia `engines/plugins/unity_zeroscript_bridge/Editor/ZeroScriptBridge.cs` en `Assets/Editor/ZeroScriptBridge.cs`.
-- Unity lo compila automaticamente y abre el servidor en `127.0.0.1:17623` (controles manuales en **Tools > ZeroScript Bridge**).
+Consulta `mods/godot/README.md` y `mods/unity/README.md`. Cada mod contiene su servidor, plugin, instalador y manifiesto, por lo que se habilita sin editar `config.json`.
 
 ## 3. Variables de entorno opcionales
 

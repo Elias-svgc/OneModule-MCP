@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "command": "server.py",
+  "args": [],
+  "description": "Unity MCP bridge"
+}

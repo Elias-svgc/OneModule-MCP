@@ -17,6 +17,12 @@ All notable changes to ZeroScript Modify are documented here.
 - Los procesos protegidos configurables (gestores de contraseñas y monederos) nunca se enumeran ni se capturan. `allow_window_capture` permite apagar toda la función; los perfiles restringidos la mantienen desactivada.
 - Nueva biblioteca `window_tools.py` y pruebas unitarias para búsqueda, múltiples objetivos, liberación, OCR, autorización y prevención de capturas de ventanas protegidas o cubiertas.
 
+### Changed — Roblox, Godot y Unity como mods
+- Nuevo cargador `mod_loader.py`: el bridge escanea `mods/*/mod.json` al arrancar y al pulsar Restart MCP. Un manifiesto inválido, un archivo faltante o un servidor Python que no compila se registra y se omite sin afectar otros MCP.
+- Un mod habilitado requiere aprobación de Windows para la huella completa de su carpeta. La aprobación local se invalida ante cualquier cambio y se guarda en `mods/.approved.json`, fuera de Git.
+- Roblox se mueve a `mods/roblox/`; Godot y Unity, con sus plugins e instaladores, a `mods/godot/` y `mods/unity/`. Roblox conserva su estado activo; Godot y Unity están desactivados por defecto para no iniciar conexiones que antes no figuraban en `config.json`.
+- `mcp_base.py` pasa a la raíz como código común. `engines/setup_engines.py` queda limitado a Blender, y Blender/SculptGL importan la nueva ubicación.
+
 ### Changed — permisos fuera de la carpeta
 - `pc_agent_mcp.py`: `pc_shell` detecta más formas de salir de la carpeta designada (rutas en argumentos, variables de entorno y rutas construidas al vuelo) y pide permiso. Pruebas en `tests/test_outside_prompt.py`.
 
