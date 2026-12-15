@@ -48,9 +48,15 @@ Los gestores de contraseñas y monederos configurados en `window_blocked_process
 
 ## Mods opcionales
 
-Los programas adicionales viven en `mods/<programa>/`. El bridge lee únicamente sus `mod.json` habilitados al iniciar o al pulsar **Restart MCP**. Un mod nuevo o modificado no se carga hasta que lo apruebas con la ventana de Windows; una carpeta con JSON inválido, archivo faltante o Python con error se omite sin impedir el arranque de los demás.
+Los programas opcionales viven en `mods/<programa>/`. Al iniciar ZeroScript y al pulsar el botón **⟳ Restart PC agent** de la extensión —que en realidad reinicia todos los servidores MCP— el bridge vuelve a examinar las carpetas de `mods/`.
 
-`mods/.approved.json` guarda las aprobaciones locales y está fuera de Git. Para quitar un programa basta retirar su carpeta; para activarlo, cambia solamente `"enabled"` en su propio `mod.json`, reinicia MCP y acepta la huella mostrada. Si un manifiesto, archivo o servidor Python está dañado, Windows muestra una sola alerta con el motivo y el mod se omite; los demás continúan. El transporte actual de mods es MCP por stdio; los mods por URL llegarán en una fase posterior.
+- Una carpeta de mod necesita su propio `mod.json`. Con `"enabled": false` se ignora sin aviso; con `"enabled": true` necesita un comando válido dentro de esa misma carpeta.
+- La primera vez que se carga una versión, y cada vez que cambia alguno de sus archivos, Windows pide aprobar la huella completa de la carpeta. La aprobación local queda en `mods/.approved.json`, fuera de Git.
+- Si falta `mod.json`, el JSON es inválido, falta el archivo indicado o el servidor Python no compila, Windows muestra una única alerta agrupada con los motivos. Ese mod se omite: PC, Roblox y los otros servidores continúan funcionando.
+- Quitar una carpeta desactiva su programa tras **Restart MCP**; volver a poner exactamente la misma versión lo recupera sin volver a aprobarla. Si cambió, pide aprobación otra vez.
+- El identificador de la carpeta no puede coincidir con uno ya presente en `config.json` (por ejemplo `pc` o `sculptgl`); en ese caso se omite y el motivo queda en `logs/bridge_debug.log`.
+
+Cada mod se ejecuta en su propio proceso MCP. El transporte actual es por `stdio`; los manifiestos con URL llegarán en una fase posterior.
 
 ## Mod Roblox Studio
 
