@@ -1009,8 +1009,15 @@
       return "✏️ MODIFICAR: la IA quiere crear, cambiar o mover archivos";
     }
     const readOnly = /^(?:get-childitem|get-content|get-item|get-process|get-date|get-location|select-string|select-object|sort-object|measure-object|format-table|format-list|out-string|test-path|dir|ls|cat|type|findstr|grep|pwd)(?=$|\s)/i;
+    // Estos subcomandos de Git solo consultan el repositorio. La lista es
+    // deliberadamente corta: crear ramas/tags, commit, reset, clean, restore,
+    // stash, checkout, merge y push continúan pasando por "EJECUTAR".
+    const gitReadOnly = /^git\s+(?:(?:--no-pager|--paginate)\s+)*(?:status|log|diff|show|blame|rev-parse|ls-files|ls-tree|ls-remote|describe|check-ignore|diff-tree|for-each-ref|count-objects|fsck|verify-commit|verify-tag)(?=$|\s)/i;
+    const gitReadOnlyConfig = /^git\s+(?:(?:--no-pager|--paginate)\s+)*config\s+(?:--(?:get|get-all|get-regexp|list|show-origin|show-scope)|-l)(?=$|\s)/i;
+    const gitReadOnlyRemote = /^git\s+(?:(?:--no-pager|--paginate)\s+)*remote\s+(?:-v|--verbose|get-url|show)(?=$|\s)/i;
     const parts = cmd.split(/[;|\r\n]+/).map((s) => s.trim()).filter(Boolean);
-    if (parts.length && !/[{}()&`]/.test(cmd) && parts.every((s) => readOnly.test(s))) {
+    if (parts.length && !/[{}()&`]/.test(cmd) && parts.every((s) =>
+      readOnly.test(s) || gitReadOnly.test(s) || gitReadOnlyConfig.test(s) || gitReadOnlyRemote.test(s))) {
       return "👁️ LEER / REVISAR: la IA quiere ver archivos o información";
     }
     return "⚙️ EJECUTAR: la IA quiere correr un comando (podría cambiar cosas)";
