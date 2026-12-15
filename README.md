@@ -4,7 +4,7 @@ Usa una IA de chat para trabajar con tu PC Windows de forma más cómoda. ZeroSc
 
 El programa funciona en tu propio ordenador. Cuando autorizas a una IA a leer un archivo, una imagen o una ventana, el resultado necesario se envía al chat de IA que estés usando. Tú decides qué permisos dar y cuándo aceptar una acción.
 
-> Proyecto Beta, basado en [ZeroScript Free](https://github.com/sebattfg/ZeroScript-Free). Licencia GPL-3.0.
+> Proyecto Beta derivado de [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free). Se distribuye bajo la GPL-3.0 y sigue sujeto a la licencia y los avisos del proyecto original. Consulta [LICENSE](LICENSE) y [NOTICE.md](NOTICE.md).
 
 ## Chats web compatibles
 
