@@ -1,4 +1,4 @@
-# ZeroScript Modify — IA local para Windows
+# ZeroScript Modify — IA WEB y claude desktop para Windows
 
 ZeroScript Modify es un agente MCP local para Windows. Conecta chats de IA como ChatGPT, Claude y Gemini con tus archivos, proyectos y programas compatibles, sin obligarte a usar una web adicional.
 
