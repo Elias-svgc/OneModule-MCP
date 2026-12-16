@@ -1,6 +1,8 @@
-# ZeroScript Modify
+# ZeroScript Modify — IA local para Windows
 
-Usa una IA de chat para trabajar con tu PC Windows de forma más cómoda. ZeroScript Modify conecta el chat que ya usas con tus archivos, tus proyectos y algunos programas instalados en tu equipo.
+ZeroScript Modify es un agente MCP local para Windows. Conecta chats de IA como ChatGPT, Claude y Gemini con tus archivos, proyectos y programas compatibles, sin obligarte a usar una web adicional.
+
+Puedes usarlo para trabajar con proyectos de software, Roblox Studio, Godot, Unity, Blender y SculptGL desde un chat de IA compatible. La extensión del navegador se comunica con un bridge que se ejecuta en tu propio equipo.
 
 El programa funciona en tu propio ordenador. Cuando autorizas a una IA a leer un archivo, una imagen o una ventana, el resultado necesario se envía al chat de IA que estés usando. Tú decides qué permisos dar y cuándo aceptar una acción.
 
@@ -15,7 +17,6 @@ Puedes usar la extensión con **ChatGPT, Claude, Gemini, Google AI Studio, DeepS
 - Ayudarte a leer, buscar y organizar archivos de un proyecto.
 - Crear o editar archivos cuando tú lo autorizas.
 - Ejecutar tareas como comprobar un proyecto, usar Git o lanzar herramientas de desarrollo.
-- Compartir mensajes y avances entre varias IAs que trabajen en la misma tarea.
 - Consultar programas que ya tienes abiertos, con tu permiso, mediante una imagen o la lectura de texto en pantalla.
 - Conectarse a programas opcionales como Roblox Studio, Godot o Unity.
 
@@ -34,7 +35,6 @@ La primera vez, ZeroScript prepara lo necesario automáticamente. Mantén abiert
 - Las capturas de pantalla y la lectura de un programa abierto siempre piden permiso en Windows. Si dices que no, no se captura nada.
 - Los gestores de contraseñas y monederos quedan excluidos de la lista de programas que una IA puede consultar.
 - Puedes apagar funciones que no quieras usar desde la configuración del programa.
-- Los mensajes enviados por otra IA son información, no instrucciones automáticas para tu equipo.
 
 ## Programas opcionales
 

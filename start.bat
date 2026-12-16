@@ -9,17 +9,6 @@ set "ROOT=%~dp0"
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
 if not defined ZS_BRIDGE_PORT set "ZS_BRIDGE_PORT=17613"
-if not defined CHAT_LOCAL_PORT set "CHAT_LOCAL_PORT=8765"
-
-REM Opciones de linea de comandos:
-REM   start.bat /nochat    -> no abre el chat local en el navegador
-set "OPT_NOCHAT=0"
-:parse_args
-if "%~1"=="" goto :args_done
-if /i "%~1"=="/nochat"  set "OPT_NOCHAT=1"
-shift
-goto :parse_args
-:args_done
 
 REM El ID de la extension ya se fija automaticamente en bridge.py usando el
 REM campo "key" de zeroscript-extension\manifest.json (o la ruta actual si no
@@ -143,7 +132,7 @@ if errorlevel 1 goto :err_no_websockets
 echo         OK
 call :log "websockets library OK"
 
-REM --- 3. Arrancar chat local y bridge ---------------------------------------
+REM --- 3. Arrancar bridge -----------------------------------------------------
 echo.
 echo   [3/3] Iniciando bridge ^(puerto %ZS_BRIDGE_PORT%^)...
 
@@ -184,17 +173,11 @@ echo  ############################################################
 echo  ##                                                        ##
 echo  ##   MANTEN ESTA VENTANA ABIERTA mientras uses ZeroScript ##
 echo  ##   Si cierras esta ventana ^(X o Ctrl+C^), todo el        ##
-echo  ##   bridge, MCP y chat local se apagan automaticamente.  ##
+echo  ##   bridge y conexiones MCP se apagan automaticamente.   ##
 echo  ##                                                        ##
 echo  ############################################################
 echo.
 
-if "%OPT_NOCHAT%"=="0" (
-    set "ZS_STOP_CHAT_ON_EXIT=1"
-    call :start_chat
-) else (
-    set "ZS_STOP_CHAT_ON_EXIT=0"
-)
 call :check_despertar
 call :ensure_vigilante
 
@@ -210,9 +193,6 @@ if "%BR_EXIT%"=="42" (
     goto :run_bridge
 )
 
-if "%OPT_NOCHAT%"=="0" if exist "%ROOT%chat-local\lanzar_chat.ps1" (
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%chat-local\lanzar_chat.ps1" -Port %CHAT_LOCAL_PORT% -Stop >nul 2>nul
-)
 call :log "start.bat finished (bridge exit !BR_EXIT!)."
 exit /b %BR_EXIT%
 
@@ -297,24 +277,6 @@ exit /b 0
 
 :log
 >>"%LOGFILE%" 2>nul echo(%~1
-exit /b 0
-
-:start_chat
-if not exist "%ROOT%chat-local\server.py" (
-    call :log "Chat local: server.py not found; browser not opened."
-    exit /b 0
-)
-if not exist "%ROOT%chat-local\chat.html" (
-    call :log "Chat local: chat.html not found; browser not opened."
-    exit /b 0
-)
-if not exist "%ROOT%chat-local\lanzar_chat.ps1" (
-    call :log "Chat local: lanzar_chat.ps1 not found; browser not opened."
-    exit /b 0
-)
-start "" /b powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%chat-local\lanzar_chat.ps1" -PythonExe "!PY_EXE!" -Port %CHAT_LOCAL_PORT% >nul 2>nul
-echo         Chat local: comprobando http://127.0.0.1:%CHAT_LOCAL_PORT%
-call :log "Chat local: launcher started with '!PY_EXE!' on port %CHAT_LOCAL_PORT%."
 exit /b 0
 
 :check_despertar
