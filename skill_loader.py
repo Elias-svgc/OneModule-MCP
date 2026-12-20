@@ -1086,8 +1086,9 @@ def read_skill_content(spec: SkillSpec, resource: str | None = None) -> str:
     if target is None or not _inside(target, spec.target_path.resolve()):
         raise ValueError(f"resource not found inside skill '{spec.skill_id}': {resource!r}")
     if target.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}:
+        rel_res = target.resolve().relative_to(spec.skill_root.resolve()).as_posix()
         return (
-            f"# Skill Image Asset: {spec.skill_id}/{target.relative_to(spec.skill_root).as_posix()}\n"
+            f"# Skill Image Asset: {spec.skill_id}/{rel_res}\n"
             f"Path: {target}\n"
             "Use `pc_read_image` with the path above to inspect this image asset visually."
         )
@@ -1097,8 +1098,9 @@ def read_skill_content(spec: SkillSpec, resource: str | None = None) -> str:
     raw = target.read_bytes()
     if b"\x00" in raw[:4096]:
         raise ValueError(f"skill resource appears to be binary: {resource!r}")
+    rel_res = target.resolve().relative_to(spec.skill_root.resolve()).as_posix()
     return (
-        f"# Skill Resource: {spec.skill_id}/{target.relative_to(spec.skill_root).as_posix()}\n---\n"
+        f"# Skill Resource: {spec.skill_id}/{rel_res}\n---\n"
         + raw.decode("utf-8", errors="replace")
     )
 

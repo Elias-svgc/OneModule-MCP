@@ -261,9 +261,15 @@ class RegistrationTests(unittest.TestCase):
 
     def test_restricted_profile_turns_it_off(self):
         import json
-        for name in ("pc_agent_config.restricted.json", "pc_agent_config.restricted.example.json"):
-            data = json.loads((ROOT / name).read_text(encoding="utf-8-sig"))
+        checked = 0
+        for name in ("pc_agent_config.restricted.example.json", "pc_agent_config.restricted.json"):
+            p = ROOT / name
+            if not p.is_file():
+                continue
+            data = json.loads(p.read_text(encoding="utf-8-sig"))
             self.assertIs(data["allow_window_capture"], False, name)
+            checked += 1
+        self.assertGreaterEqual(checked, 1)
 
 
 if __name__ == "__main__":

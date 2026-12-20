@@ -1055,7 +1055,7 @@ def _discover_workspace_packages(folder: Path, root_data: dict[str, Any]) -> lis
             for child in sorted(parent_dir.iterdir(), key=lambda p: p.name.casefold()):
                 if child.name.startswith(".") or child.name in _IGNORED_DIR_NAMES:
                     continue
-                safe_child = _safe_local_dir(folder, child.relative_to(folder).as_posix())
+                safe_child = _safe_local_dir(folder, child.resolve().relative_to(folder.resolve()).as_posix())
                 if safe_child is not None and safe_child not in found_dirs:
                     found_dirs.append(safe_child)
         else:
@@ -1374,7 +1374,7 @@ def _resolve_pyproject_spec(mod_id: str, folder: Path) -> tuple[ModSpec | None, 
     # 3. External dependencies required: prefer `uv run`, else bootstrap a local `.venv` with a full Python.
     uv_exe = find_external_tool("uv")
     if uv_exe:
-        run_target = script_name or (py_entry.relative_to(target_dir).as_posix() if py_entry is not None else "")
+        run_target = script_name or (py_entry.resolve().relative_to(target_dir.resolve()).as_posix() if py_entry is not None else "")
         return ModSpec(
             mod_id,
             uv_exe,
