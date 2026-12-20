@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-**OneModule MCP** is currently preparing the `v1.0.0-beta.2` release line. Only the latest `1.0.0-beta.x` line (and `main`) receives active security fixes:
+**OneModule MCP** currently maintains the `v1.0.0-beta.2` release line. Only the latest `1.0.0-beta.x` line (and `main`) receives active security fixes:
 
 | Version | Supported |
 | :--- | :--- |
@@ -13,11 +13,9 @@
 
 **Please do NOT report security vulnerabilities through public GitHub Issues or Pull Requests.**
 
-1. **Preferred channel (GitHub Private Vulnerability Reporting):**
-   Open a private advisory at:
-   **https://github.com/Elias136189/OneModule-MCP/security/advisories/new**
-2. **Direct email fallback:**
-   If private advisory reporting is unavailable for your account, contact the maintainer at `tu-correo-privado@ejemplo.com` *(maintainer note: replace with your dedicated security alias if you prefer direct email in addition to GitHub Security Advisories)*.
+Report vulnerabilities privately through **GitHub Private Vulnerability Reporting** (enabled on this repository):
+
+**https://github.com/Elias136189/OneModule-MCP/security/advisories/new**
 
 ### What to Include
 - Affected component (`bridge.py`, `pc_agent_mcp.py`, `mod_loader.py`, `skill_loader.py`, `window_tools.py`, `engines/`, or `zeroscript-extension/`).
