@@ -17,7 +17,7 @@ Revisa:
   6. Que `ZS_BRIDGE_EXTENSION_ID` en los lanzadores coincida con el ID que
      Chrome deriva de la ruta actual (la carpeta puede cambiar de nombre).
   7. Que la extension siga incluyendo las herramientas del agente de PC.
-  8. Que los mods tengan manifiestos JSON validos y codigo Python compilable.
+  8. Que los mods y skills tengan manifiestos JSON validos y codigo Python compilable.
   9. Que los .bat/.cmd usen finales de linea CRLF (cmd.exe falla con goto/call
      de etiquetas en archivos LF).
 
@@ -39,12 +39,14 @@ AVISOS = []
 PY_FILES = [
     "bridge.py",
     "pc_agent_mcp.py",
+    "window_tools.py",
     "mailbox_store.py",
     "despertar.py",
     "vigilante_cambios.py",
     "limpiar_buzon.py",
     "chat-local/server.py",
     "mod_loader.py",
+    "skill_loader.py",
     "mcp_base.py",
     "engines/blender_mcp.py",
     "engines/sculptgl_mcp.py",
@@ -53,7 +55,30 @@ PY_FILES = [
     "tests/test_zeroscript.py",
     "tests/test_engines.py",
     "tests/test_mods.py",
+    "tests/test_skills.py",
+    "tests/test_outside_prompt.py",
+    "tests/test_roblox.py",
+    "tests/test_screenshot.py",
+    "tests/test_windows.py",
 ]
+
+IGNORED_WALK_DIRS = {
+    "__pycache__",
+    ".git",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".tox",
+    ".uv-cache",
+    "node_modules",
+    ".venv",
+    "venv",
+    "env",
+    "Library",
+    "Temp",
+    "Obj",
+    "Logs",
+}
 
 JSON_FILES = {
     "pc_agent_config.example.json": ["workspace", "allow_shell", "allow_outside_workspace"],
@@ -72,11 +97,12 @@ OBLIGATORIOS = [
     "start.bat",
     "LICENSE",
     "README.md",
-    "README-ALPHA.md",
     "zeroscript-extension/manifest.json",
     "chat-local/server.py",
     "mod_loader.py",
+    "skill_loader.py",
     "mcp_base.py",
+    "skills/README.md",
     "mods/roblox/server.py",
     "mods/godot/server.py",
     "mods/unity/server.py",
@@ -86,21 +112,20 @@ OBLIGATORIOS = [
 # usan TU_USUARIO a proposito.
 PATRONES_PERSONALES = ["C:\\Users\\Usuario", "/home/Usuario"]
 ARCHIVOS_EXCLUIDOS_RUTAS = {
-    "README-ALPHA.md",
     "comprobar_proyecto.py",
     ".gitignore",
-    "INFORME_CODIGO_MCP.md",  # informe historico, conserva rutas reales
 }
 
 
 def revisar_python():
     python_files = list(PY_FILES)
-    mods = ROOT / "mods"
-    if mods.is_dir():
-        python_files.extend(
-            p.relative_to(ROOT).as_posix() for p in mods.rglob("*.py")
-            if "__pycache__" not in p.parts
-        )
+    for sub_root_name in ("mods", "skills"):
+        sub_root = ROOT / sub_root_name
+        if sub_root.is_dir():
+            python_files.extend(
+                p.relative_to(ROOT).as_posix() for p in sub_root.rglob("*.py")
+                if not any(part in IGNORED_WALK_DIRS for part in p.relative_to(ROOT).parts)
+            )
     for rel in dict.fromkeys(python_files):
         p = ROOT / rel
         if not p.exists():
@@ -129,6 +154,54 @@ def revisar_json():
         for clave in claves:
             if clave not in data:
                 PROBLEMAS.append(f"{rel}: falta la clave '{clave}'")
+
+    mods = ROOT / "mods"
+    if mods.is_dir():
+        for folder in sorted(mods.iterdir(), key=lambda item: item.name.casefold()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            manifest = folder / "mod.json"
+            rel = manifest.relative_to(ROOT).as_posix()
+            if not manifest.is_file() or rel in JSON_FILES:
+                continue
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                PROBLEMAS.append(f"JSON invalido {rel}: {exc}")
+                continue
+            if not isinstance(data, dict):
+                PROBLEMAS.append(f"{rel}: mod.json debe ser un objeto JSON")
+                continue
+            if "mcpServers" not in data and "enabled" not in data:
+                PROBLEMAS.append(f"{rel}: falta la clave 'enabled'")
+            if "enabled" in data and not isinstance(data["enabled"], bool):
+                PROBLEMAS.append(f"{rel}: 'enabled' debe ser true o false")
+            for key in ("github", "repo"):
+                if key in data and not isinstance(data[key], str):
+                    PROBLEMAS.append(f"{rel}: '{key}' debe ser una cadena URL o owner/repo")
+
+    skills = ROOT / "skills"
+    if skills.is_dir():
+        for folder in sorted(skills.iterdir(), key=lambda item: item.name.casefold()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            manifest = folder / "skill.json"
+            if not manifest.is_file():
+                continue
+            rel = manifest.relative_to(ROOT).as_posix()
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                PROBLEMAS.append(f"JSON invalido {rel}: {exc}")
+                continue
+            if not isinstance(data, dict):
+                PROBLEMAS.append(f"{rel}: skill.json debe ser un objeto JSON")
+                continue
+            if "enabled" in data and not isinstance(data["enabled"], bool):
+                PROBLEMAS.append(f"{rel}: 'enabled' debe ser true o false")
+            for key in ("github", "repo"):
+                if key in data and not isinstance(data[key], str):
+                    PROBLEMAS.append(f"{rel}: '{key}' debe ser una cadena URL o owner/repo")
 
 
 def revisar_manifest():
@@ -188,7 +261,7 @@ def revisar_id_extension():
 
     patron = re.compile(r"ZS_BRIDGE_EXTENSION_ID=([a-p]{32})")
     vistos = {}
-    for rel in ("start.bat", "bridge_segundo_plano.vbs"):
+    for rel in ("start.bat",):
         p = ROOT / rel
         if not p.exists():
             continue
@@ -205,8 +278,6 @@ def revisar_id_extension():
                 f"{rel}: ZS_BRIDGE_EXTENSION_ID={m.group(1)} no coincide con el ID "
                 f"esperado ({esperado})"
             )
-    if len(set(vistos.values())) > 1:
-        PROBLEMAS.append("start.bat y bridge_segundo_plano.vbs fijan IDs distintos")
 
 
 def revisar_extension_agente_pc():
@@ -214,6 +285,7 @@ def revisar_extension_agente_pc():
     esperados = {
         "zeroscript-extension/core/main.js": "confirmPc",
         "zeroscript-extension/core/config.js": "pc_shell",
+        "pc_agent_mcp.py": "skill_read",
     }
     for rel, marca in esperados.items():
         p = ROOT / rel
@@ -233,6 +305,9 @@ def revisar_extension_agente_pc():
 def revisar_bat_crlf():
     for p in ROOT.rglob("*"):
         if not p.is_file() or p.suffix.lower() not in (".bat", ".cmd"):
+            continue
+        rel_parts = p.relative_to(ROOT).parts
+        if any(part in IGNORED_WALK_DIRS for part in rel_parts):
             continue
         rel = p.relative_to(ROOT).as_posix()
         if rel.startswith(("backups/", "logs/", ".git/", "runtime/")):
@@ -255,6 +330,9 @@ def revisar_obligatorios():
 def revisar_rutas_personales():
     for p in ROOT.rglob("*"):
         if not p.is_file():
+            continue
+        rel_parts = p.relative_to(ROOT).parts
+        if any(part in IGNORED_WALK_DIRS for part in rel_parts):
             continue
         rel = p.relative_to(ROOT).as_posix()
         if rel.startswith(("backups/", "logs/", "__pycache__/", ".git/", "runtime/")):

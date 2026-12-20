@@ -56,9 +56,9 @@ One Module Script incluye una carpeta `mods` para añadir o quitar conexiones co
 
 Para volver a buscar los programas opcionales, usa el botón **⟳ Restart PC agent** de la extensión. Aunque el botón conserva ese nombre, reinicia todas las conexiones de One Module Script durante unos segundos.
 
-Cada programa opcional pide aprobación de Windows antes de cargarse por primera vez o después de modificarse. Si una carpeta está dañada, incompleta o mal configurada, aparece una ventana con el error y el resto de One Module Script sigue funcionando. Quitar una carpeta desactiva ese programa; volver a poner la misma versión lo recupera.
+Cada programa opcional pide aprobación de Windows antes de cargarse por primera vez o después de modificarse. Si una carpeta está dañada, incompleta o mal configurada, aparece una ventana con el error y el resto de One Module Script sigue funcionando. Quitar una carpeta desactiva ese programa; volver a poner la misma versión lo recupera. También puedes instalar servidores MCP externos directamente desde repositorios de GitHub con `mod_loader.py` o mediante `"github"` en `mod.json`.
 
-Blender y SculptGL también están disponibles. Consulta [la guía de motores](engines/README.md) para ellos y [la guía de mods](mods/README.md) si quieres crear o ajustar un programa opcional.
+Blender y SculptGL también están disponibles. Además, la carpeta `skills/` permite añadir instrucciones especializadas (`SKILL.md` locales o instaladas desde GitHub con `skill_loader.py`) que cualquier IA conectada puede consultar tras tu aprobación en Windows. Consulta [la guía de motores](engines/README.md), [la guía de mods](mods/README.md) y [la guía de skills](skills/README.md).
 
 ### Cosas a tener en cuenta
 
@@ -69,6 +69,7 @@ Blender y SculptGL también están disponibles. Consulta [la guía de motores](e
 ### Más información
 
 - [Guía de programas opcionales](mods/README.md)
+- [Guía de skills](skills/README.md)
 - [Conectar clientes de escritorio](MCP_CLIENTS.md)
 - [Documentación técnica](PROYECTO.md)
 - [Historial de cambios](CHANGELOG.md)
@@ -129,9 +130,9 @@ One Module Script includes a `mods` folder so you can add or remove connections 
 
 To search for optional software again, use the extension's **⟳ Restart PC agent** button. Although the button keeps that name, it restarts all One Module Script connections for a few seconds.
 
-Each optional program requests Windows approval before its first load or after it has been changed. If a folder is damaged, incomplete, or incorrectly configured, a window shows the error and the rest of One Module Script keeps working. Removing a folder disables that program; adding the same version back restores it.
+Each optional program requests Windows approval before its first load or after it has been changed. If a folder is damaged, incomplete, or incorrectly configured, a window shows the error and the rest of One Module Script keeps working. Removing a folder disables that program; adding the same version back restores it. You can also install external MCP servers directly from GitHub repositories using `mod_loader.py` or `"github"` in `mod.json`.
 
-Blender and SculptGL are also available. See [the engine guide](engines/README.md) for them and [the mods guide](mods/README.md) if you want to create or adjust optional software.
+Blender and SculptGL are also available. In addition, the `skills/` folder lets you install reusable `SKILL.md` skills (locally or directly from GitHub via `skill_loader.py`) that any connected AI can read once approved in Windows. See [the engine guide](engines/README.md), [the mods guide](mods/README.md), and [the skills guide](skills/README.md).
 
 ### Things to keep in mind
 
@@ -142,6 +143,7 @@ Blender and SculptGL are also available. See [the engine guide](engines/README.m
 ### More information
 
 - [Optional software guide](mods/README.md)
+- [Skills guide](skills/README.md)
 - [Connect desktop clients](MCP_CLIENTS.md)
 - [Technical documentation](PROYECTO.md)
 - [Changelog](CHANGELOG.md)

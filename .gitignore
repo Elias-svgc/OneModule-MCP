@@ -27,8 +27,9 @@ chat-local/chat-*.pid
 backups/
 *.antes-*
 
-# ── Aprobaciones locales de mods (la huella se vuelve a pedir al cambiar) ─
+# ── Aprobaciones locales de mods y skills (la huella se vuelve a pedir al cambiar) ─
 mods/.approved.json
+skills/.approved.json
 
 # ── Carpeta de trabajo del agente despertado ────────────────────────────
 workspace_wake/

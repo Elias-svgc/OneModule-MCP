@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""ZeroScriptModify Live Bridge Addon for Blender 3.6+ / 4.x.
+"""One Module Script Live Bridge Addon for Blender 3.6+ / 4.x.
 
 Install in Blender:
   Edit > Preferences > Add-ons > Install... > select this file > Enable.
@@ -8,12 +8,12 @@ Listens only on 127.0.0.1:17621 (JSON-line protocol).
 """
 
 bl_info = {
-    "name": "ZeroScriptModify Live Bridge",
-    "author": "ZeroScriptModify",
+    "name": "One Module Script Live Bridge",
+    "author": "One Module Script",
     "version": (0, 1, 0),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar > ZeroScript",
-    "description": "Local TCP bridge (127.0.0.1:17621) for ZeroScriptModify Blender MCP",
+    "description": "Local TCP bridge (127.0.0.1:17621) for One Module Script Blender MCP",
     "category": "System",
 }
 

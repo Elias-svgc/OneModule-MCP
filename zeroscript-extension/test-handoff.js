@@ -19,7 +19,7 @@ const full = ZS.buildHandoffPrompt({
     { role: "Gemini", text: "Listo, agregue la seccion Session handoff." },
   ],
 });
-ok("includes app header", full.includes("[Resumen para continuar — ZeroScriptModify]"));
+ok("includes app header", full.includes("[Resumen para continuar — One Module Script]"));
 ok("maps provider_error label", full.includes("Origen: Gemini (el proveedor mostró un error) | Capturado: 2026-12-14 23:45:00"));
 ok("includes url", full.includes("URL: https://gemini.google.com/app/abc123"));
 ok("includes resume instructions", full.includes("pc_system_info") && full.includes("ESTADO_TAREA.md"));

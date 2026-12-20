@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Servidor MCP para controlar SculptGL en el navegador desde ZeroScriptModify.
+"""Servidor MCP para controlar SculptGL en el navegador desde One Module Script.
 
 Funciona con la biblioteca estandar de Python (sin dependencias externas).
 Expone un servidor HTTP local (127.0.0.1:17624) al que se conecta la
-extension ZeroScriptModify cuando hay una pestana de SculptGL abierta.
+extension One Module Script cuando hay una pestana de SculptGL abierta.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import http.server
 import json
 import os
@@ -33,6 +34,74 @@ from mcp_base import SimpleMCPServer, make_image_result
 SERVER_VERSION = "0.1.0"
 DEFAULT_HOST = os.environ.get("ZS_SCULPTGL_HOST", "127.0.0.1")
 DEFAULT_PORT = int(os.environ.get("ZS_SCULPTGL_PORT", "17624"))
+MAX_HTTP_BODY_BYTES = 16 * 1024 * 1024
+_EXT_ID_CACHE: str | None = None
+
+
+def _expected_extension_id() -> str:
+    global _EXT_ID_CACHE
+    env_id = os.environ.get("ZS_BRIDGE_EXTENSION_ID", "").strip()
+    if env_id:
+        return env_id
+    if _EXT_ID_CACHE is not None:
+        return _EXT_ID_CACHE
+    ext_dir = ROOT_DIR / "zeroscript-extension"
+    manifest_path = ext_dir / "manifest.json"
+    try:
+        raw_bytes: bytes | None = None
+        if manifest_path.is_file():
+            data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+            key = (data.get("key") or "").strip() if isinstance(data, dict) else ""
+            if key:
+                raw_bytes = base64.b64decode(key)
+        if raw_bytes is None and ext_dir.is_dir():
+            raw_bytes = str(ext_dir.resolve()).encode("utf-16-le")
+        if raw_bytes is not None:
+            digest = hashlib.sha256(raw_bytes).hexdigest()[:32]
+            _EXT_ID_CACHE = "".join(chr(ord("a") + int(c, 16)) for c in digest)
+            return _EXT_ID_CACHE
+    except Exception:
+        pass
+    _EXT_ID_CACHE = ""
+    return ""
+
+
+def _validate_http_origin_and_host(headers: Any, bind_host: str) -> tuple[bool, str | None, str]:
+    """Rechaza peticiones web cruzadas o DNS rebinding contra el puente HTTP local."""
+    raw_host = str(headers.get("Host") or "").strip().lower()
+    if raw_host:
+        if raw_host.startswith("["):
+            host_only = raw_host.split("]", 1)[0] + "]"
+        else:
+            host_only = raw_host.split(":", 1)[0]
+        allowed_hosts = {"127.0.0.1", "localhost", "[::1]", "::1", bind_host.strip().lower()}
+        if host_only not in allowed_hosts:
+            return False, None, "forbidden host"
+
+    raw_origin = headers.get("Origin")
+    if raw_origin is None or not str(raw_origin).strip():
+        return True, None, ""
+    origin = str(raw_origin).strip()
+    if os.environ.get("ZS_BRIDGE_ALLOW_ANY_ORIGIN", "").strip().lower() in ("1", "true", "yes", "on"):
+        return True, origin, ""
+    extra = {o.strip() for o in os.environ.get("ZS_BRIDGE_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+    if origin in extra:
+        return True, origin, ""
+    parsed_origin = urllib.parse.urlparse(origin)
+    if parsed_origin.scheme in ("http", "https") and (parsed_origin.hostname or "").lower() in (
+        "127.0.0.1",
+        "localhost",
+        "::1",
+    ):
+        return True, origin, ""
+    ext_id = _expected_extension_id()
+    if ext_id:
+        if origin in (f"chrome-extension://{ext_id}", f"moz-extension://{ext_id}"):
+            return True, origin, ""
+        return False, None, "forbidden origin"
+    if origin.startswith(("chrome-extension://", "moz-extension://")):
+        return True, origin, ""
+    return False, None, "forbidden origin"
 
 
 class SculptGLBridgeHub:
@@ -60,31 +129,51 @@ class SculptGLBridgeHub:
                 def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
                     return
 
-                def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+                def _send_json(self, code: int, payload: dict[str, Any], cors_origin: str | None = None) -> None:
                     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
                     self.send_response(code)
                     self.send_header("Content-Type", "application/json; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))
-                    self.send_header("Access-Control-Allow-Origin", "*")
+                    if cors_origin:
+                        self.send_header("Access-Control-Allow-Origin", cors_origin)
+                        self.send_header("Vary", "Origin")
                     self.end_headers()
                     self.wfile.write(body)
+
+                def _check_access(self) -> tuple[bool, str | None]:
+                    ok, cors_origin, reason = _validate_http_origin_and_host(self.headers, hub.host)
+                    if not ok:
+                        self._send_json(403, {"ok": False, "error": reason})
+                        return False, None
+                    return True, cors_origin
 
                 def _read_json(self) -> dict[str, Any]:
                     length = int(self.headers.get("Content-Length", "0") or "0")
                     if length <= 0:
                         return {}
+                    if length > MAX_HTTP_BODY_BYTES:
+                        raise ValueError(f"payload exceeds {MAX_HTTP_BODY_BYTES} bytes")
                     raw = self.rfile.read(length)
                     data = json.loads(raw.decode("utf-8", errors="replace"))
                     return data if isinstance(data, dict) else {}
 
                 def do_OPTIONS(self) -> None:  # noqa: N802
+                    ok, cors_origin, reason = _validate_http_origin_and_host(self.headers, hub.host)
+                    if not ok:
+                        self._send_json(403, {"ok": False, "error": reason})
+                        return
                     self.send_response(204)
-                    self.send_header("Access-Control-Allow-Origin", "*")
+                    if cors_origin:
+                        self.send_header("Access-Control-Allow-Origin", cors_origin)
+                        self.send_header("Vary", "Origin")
                     self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
                     self.send_header("Access-Control-Allow-Headers", "Content-Type")
                     self.end_headers()
 
                 def do_GET(self) -> None:  # noqa: N802
+                    ok, cors_origin = self._check_access()
+                    if not ok:
+                        return
                     parsed = urllib.parse.urlparse(self.path)
                     if parsed.path == "/health":
                         self._send_json(200, {
@@ -92,7 +181,7 @@ class SculptGLBridgeHub:
                             "server": "sculptgl-mcp",
                             "version": SERVER_VERSION,
                             "connected": hub.is_tab_connected(),
-                        })
+                        }, cors_origin=cors_origin)
                         return
                     if parsed.path == "/poll":
                         qs = urllib.parse.parse_qs(parsed.query)
@@ -104,29 +193,32 @@ class SculptGLBridgeHub:
                         hub.touch_tab()
                         try:
                             cmd = hub._cmd_queue.get(timeout=timeout)
-                            self._send_json(200, {"ok": True, "command": cmd})
+                            self._send_json(200, {"ok": True, "command": cmd}, cors_origin=cors_origin)
                         except queue.Empty:
-                            self._send_json(200, {"ok": True, "command": None})
+                            self._send_json(200, {"ok": True, "command": None}, cors_origin=cors_origin)
                         return
-                    self._send_json(404, {"ok": False, "error": "not found"})
+                    self._send_json(404, {"ok": False, "error": "not found"}, cors_origin=cors_origin)
 
                 def do_POST(self) -> None:  # noqa: N802
+                    ok, cors_origin = self._check_access()
+                    if not ok:
+                        return
                     parsed = urllib.parse.urlparse(self.path)
                     try:
                         data = self._read_json()
                     except Exception as exc:
-                        self._send_json(400, {"ok": False, "error": f"invalid json: {exc}"})
+                        self._send_json(400, {"ok": False, "error": f"invalid json: {exc}"}, cors_origin=cors_origin)
                         return
                     if parsed.path == "/register":
                         hub.register_tab(data)
-                        self._send_json(200, {"ok": True})
+                        self._send_json(200, {"ok": True}, cors_origin=cors_origin)
                         return
                     if parsed.path == "/result":
                         cmd_id = str(data.get("id") or "")
                         hub.resolve_command(cmd_id, data)
-                        self._send_json(200, {"ok": True})
+                        self._send_json(200, {"ok": True}, cors_origin=cors_origin)
                         return
-                    self._send_json(404, {"ok": False, "error": "not found"})
+                    self._send_json(404, {"ok": False, "error": "not found"}, cors_origin=cors_origin)
 
             class _ReusableHTTPServer(http.server.ThreadingHTTPServer):
                 allow_reuse_address = True
@@ -185,7 +277,7 @@ class SculptGLBridgeHub:
         if not self.is_tab_connected():
             raise ConnectionError(
                 f"No SculptGL browser tab is connected to http://{self.host}:{self.port}. "
-                "Open https://stephaneginier.com/sculptgl/ with the ZeroScriptModify extension reloaded."
+                "Open https://stephaneginier.com/sculptgl/ with the One Module Script extension reloaded."
             )
         cmd_id = f"{int(time.time() * 1000)}-{threading.get_ident()}"
         ev = threading.Event()
@@ -420,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
         HUB.start()
     server = SimpleMCPServer(
         server_name="sculptgl",
-        title="ZeroScriptModify SculptGL MCP",
+        title="One Module Script SculptGL MCP",
         version=SERVER_VERSION,
         instructions=(
             "Control SculptGL in the browser via simulated pointer strokes, camera orbit/zoom, "

@@ -1,4 +1,4 @@
-# Connect ZeroScript's PC agent to other MCP clients
+# Connect One Module Script's PC agent to other MCP clients
 
 `pc_agent_mcp.py` is a standard **stdio MCP server**. The ZeroScript browser
 extension reaches it through `bridge.py`, but any MCP client that can launch a
@@ -21,10 +21,10 @@ The server only uses the standard library, so there is nothing to `pip install`.
 
 ## 1. Check the server
 
-Open a terminal in the ZeroScript folder:
+Open a terminal in the One Module Script folder:
 
 ```bat
-cd "C:\path\to\ZeroScriptModify"
+cd "C:\path\to\One Module Script"
 pc_agent_mcp.cmd --version
 pc_agent_mcp.cmd --check
 ```
@@ -91,7 +91,7 @@ Merge this into the file (keep any existing `mcpServers` entries):
   "mcpServers": {
     "zeroscript-pc": {
       "command": "C:\\path\\to\\Python\\python.exe",
-      "args": ["C:\\path\\to\\ZeroScriptModify\\pc_agent_mcp.py"],
+      "args": ["C:\\path\\to\\One Module Script\\pc_agent_mcp.py"],
       "env": {
         "ZS_PC_AGENT_NAME": "claude"
       }
@@ -134,14 +134,14 @@ Look for the `mcp-server-zeroscript-pc` log if the server does not appear.
 The quickest route is the CLI, from the project where you want the tools:
 
 ```bat
-opencode mcp add zeroscript-pc --env ZS_PC_AGENT_NAME=opencode -- "C:\path\to\Python\python.exe" "C:\path\to\ZeroScriptModify\pc_agent_mcp.py"
+opencode mcp add zeroscript-pc --env ZS_PC_AGENT_NAME=opencode -- "C:\path\to\Python\python.exe" "C:\path\to\One Module Script\pc_agent_mcp.py"
 opencode mcp list
 ```
 
 Add `--global` to make it available in every project:
 
 ```bat
-opencode mcp add zeroscript-pc --global --env ZS_PC_AGENT_NAME=opencode -- "C:\path\to\Python\python.exe" "C:\path\to\ZeroScriptModify\pc_agent_mcp.py"
+opencode mcp add zeroscript-pc --global --env ZS_PC_AGENT_NAME=opencode -- "C:\path\to\Python\python.exe" "C:\path\to\One Module Script\pc_agent_mcp.py"
 ```
 
 Or edit `opencode.json` / `opencode.jsonc` directly. V2 stores servers under
@@ -156,7 +156,7 @@ Or edit `opencode.json` / `opencode.jsonc` directly. V2 stores servers under
         "type": "local",
         "command": [
           "C:\\path\\to\\Python\\python.exe",
-          "C:\\path\\to\\ZeroScriptModify\\pc_agent_mcp.py"
+          "C:\\path\\to\\One Module Script\\pc_agent_mcp.py"
         ],
         "environment": {
           "ZS_PC_AGENT_NAME": "opencode"
@@ -204,7 +204,7 @@ optional `timeoutSeconds`:
   "mcpServers": {
     "zeroscript-pc": {
       "command": "C:\\path\\to\\Python\\python.exe",
-      "args": ["C:\\path\\to\\ZeroScriptModify\\pc_agent_mcp.py"],
+      "args": ["C:\\path\\to\\One Module Script\\pc_agent_mcp.py"],
       "timeoutSeconds": 660
     }
   }
@@ -231,7 +231,7 @@ Most clients accept an `mcpServers` object with `command`, `args` and optional
   "mcpServers": {
     "zeroscript-pc": {
       "command": "C:\\path\\to\\Python\\python.exe",
-      "args": ["C:\\path\\to\\ZeroScriptModify\\pc_agent_mcp.py"],
+      "args": ["C:\\path\\to\\One Module Script\\pc_agent_mcp.py"],
       "env": {
         "ZS_PC_AGENT_NAME": "zeroscript"
       }
@@ -551,7 +551,7 @@ dedicated JSON file:
 
 ```json
 "env": {
-  "ZS_PC_CONFIG": "C:\\path\\to\\ZeroScriptModify\\pc_agent_config.strict.json"
+  "ZS_PC_CONFIG": "C:\\path\\to\\One Module Script\\pc_agent_config.strict.json"
 }
 ```
 

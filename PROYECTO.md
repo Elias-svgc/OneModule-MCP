@@ -1,7 +1,7 @@
-# ZeroScript Modify - Documentación del proyecto
+# One Module Script - Documentación del proyecto
 
-> Documento generado el 15-nov-2026 y actualizado el 05-dic-2026 leyendo el código y la configuración reales de la carpeta
-> `%USERPROFILE%\Documents\Monero\ZeroScriptModify` (Beta `0.4.0`).
+> Documento generado el 15-nov-2026 y actualizado el 20-dic-2026 leyendo el código y la configuración reales de la carpeta
+> `%USERPROFILE%\Documents\Monero\One Module Script` (Beta `0.4.0`).
 > La carpeta se llamó antes `ZeroScript-Free-1.5.5 - copia`; las rutas antiguas que aparecen en
 > `backups\` y `logs\` son históricas.
 > Lo que aparece como "verificado" se comprobó ejecutando o leyendo el archivo; lo marcado como
@@ -69,7 +69,7 @@ El bridge lanza un proceso `pc_agent_mcp.py --agent <NombreDeLaWeb> --alias <pro
 | `zeroscript-extension\` | Extensión de navegador (manifest v3 con `"key"` RSA fija), proveedores y pruebas en Node |
 | `vigilante_cambios.py` / `vigilante_cambios.bat` | Vigilante del sistema de archivos (necesita `watchdog`). Precarga `(mtime_ns, size)` al arrancar para ignorar lecturas y registra CREATED, MODIFIED, DELETED y MOVED en `logs\registro_cambios\cambios_AAAA-Wss.log`. Ignora `__pycache__`, `.git`, `logs`, `backups`, `assets`, `runtime` y `workspace_wake`. Comandos: `run`, `start`, `ensure`, `stop`, `status`, `ver [N]` |
 | `instalar_vigilante.bat` / `desinstalar_vigilante.bat` | La instalación crea `ZeroScript_Vigilante_Cambios.vbs` en la carpeta Inicio del usuario (sin admin; `ensure` lo hace automáticamente solo en PCs nuevas). `desinstalar_vigilante.bat` detiene el proceso, borra el VBS de Inicio y elimina la tarea programada si existiera |
-| `README.md`, `README-ALPHA.md`, `MCP_CLIENTS.md`, `CHANGELOG.md` | Documentación principal (Beta `0.3.0`) y notas históricas |
+| `README.md`, `MCP_CLIENTS.md`, `CHANGELOG.md` | Documentación principal (Beta `0.4.0`) e historial |
 | `tests\test_zeroscript.py` | Suite de pruebas automatizadas en Python (`unittest`, sin dependencias externas) |
 | `assets\` | Icono de la extensión (`icon.png`) |
 | `backups\` | Copias hechas antes de cambios (archivos `.antes-*` y la carpeta `arreglos-20261114-212149`) |

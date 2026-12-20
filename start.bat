@@ -2,7 +2,7 @@
 @echo off
 setlocal enabledelayedexpansion
 chcp 65001 >nul
-title ZeroScript Bridge
+title One Module Script Bridge
 cd /d "%~dp0"
 
 set "ROOT=%~dp0"
@@ -26,7 +26,7 @@ call :log "===== %DATE% %TIME%  start.bat launched ====="
 for /f "tokens=*" %%v in ('ver') do call :log "%%v"
 
 echo.
-echo   === ZeroScript Bridge ===
+echo   === One Module Script Bridge ===
 echo.
 
 if not exist "%ROOT%bridge.py" goto :err_no_bridge
@@ -214,7 +214,7 @@ if "%PORTABLE_CFA_BLOCKED%"=="1" (
     echo   Python del sistema instalado.
     echo.
     echo   Soluciones:
-    echo     1. Mueve esta carpeta fuera de Documentos ^(ej. C:\ZeroScriptModify^)
+    echo     1. Mueve esta carpeta fuera de Documentos ^(ej. C:\One Module Script^)
     echo     2. O permite runtime\python\python.exe en Seguridad de Windows.
 ) else (
     echo   ERROR: no se pudo iniciar Python embebido ^(runtime\python\^) ni se encontro

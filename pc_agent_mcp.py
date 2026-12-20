@@ -79,6 +79,7 @@ from pathlib import Path
 from typing import Any
 
 import mailbox_store
+import skill_loader
 import window_tools
 
 try:
@@ -449,6 +450,24 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "skill_list",
+        "description": "List installed and user-approved Skills in skills/ (id, title, description and bundled resource count).",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "skill_read",
+        "description": "Read the instructions (SKILL.md) or a bundled resource file of an installed Skill in skills/. If the skill has not been approved yet, Windows asks the user for permission first.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Skill id from skill_list (e.g. 'frontend-design')."},
+                "resource": {"type": "string", "description": "Optional relative path of a bundled resource file inside that skill folder."},
+            },
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # Human-friendly labels and MCP annotations. Claude Desktop, Antigravity and
@@ -476,9 +495,11 @@ _TOOL_TITLES = {
     "msg_inbox": "Read mailbox inbox",
     "msg_wait": "Wait for mailbox message",
     "msg_reply": "Reply to mailbox message",
+    "skill_list": "List installed skills",
+    "skill_read": "Read skill instructions",
 }
 _READ_ONLY_TOOLS = {"pc_system_info", "pc_list", "pc_read", "pc_read_image", "pc_glob", "pc_grep",
-                    "pc_processes", "pc_target_list"}
+                    "pc_processes", "pc_target_list", "skill_list", "skill_read"}
 # msg_inbox and msg_wait change the read flags, so they are not read-only, but
 # they never delete or overwrite user content. Keep destructiveHint false so
 # clients do not warn as much as they do for writes and shell commands.
@@ -1019,6 +1040,15 @@ def tool_system_info() -> str:
         "drives": drives,
         "workspace_top_level": top_level,
     }
+    try:
+        approved_skills, _ = skill_loader.discover_active_skills(_skills_dir(), prompt_unapproved=False)
+        if approved_skills:
+            info["active_skills"] = [
+                {"id": sp.skill_id, "name": sp.name, "description": sp.description}
+                for sp in approved_skills.values()
+            ]
+    except Exception as exc:
+        log(f"skills summary unavailable: {exc}")
     task_block = ""
     try:
         task_state_path = CFG["workspace"] / "ESTADO_TAREA.md"
@@ -2893,6 +2923,72 @@ def tool_msg_reply(args: dict[str, Any]) -> str:
     )
 
 
+def _skills_dir() -> Path:
+    override = os.environ.get("ZS_SKILLS_DIR", "").strip()
+    if override:
+        cand = Path(os.path.expandvars(os.path.expanduser(override)))
+        return cand.resolve() if cand.is_absolute() else (HERE / cand).resolve()
+    return skill_loader.SKILLS_DIR
+
+
+def tool_skill_list(_args: dict[str, Any]) -> str:
+    sdir = _skills_dir()
+    approved, notes = skill_loader.discover_active_skills(sdir, prompt_unapproved=False)
+    pending = [n.split(":", 1)[0] for n in notes if n.endswith("pending user approval")]
+    damaged = [
+        n for n in notes
+        if not n.endswith("pending user approval") and not n.endswith("not approved by the user")
+    ]
+    if not approved and not pending and not damaged:
+        return "No skills installed in skills/."
+    lines: list[str] = []
+    if approved:
+        lines.append(f"Approved skills ({len(approved)}):")
+        for sid, sp in sorted(approved.items()):
+            res_note = f" [{len(sp.resources)} resource(s)]" if sp.resources else ""
+            lines.append(f"- {sid} ({sp.name}): {sp.description}{res_note}")
+    else:
+        lines.append("Approved skills (0).")
+    if pending:
+        lines.append(
+            f"Pending user approval ({len(pending)}): {', '.join(pending)} "
+            "(call skill_read on one to request Windows approval, or press Restart MCP)."
+        )
+    if damaged:
+        lines.append("Skipped invalid skills: " + "; ".join(damaged[:6]))
+    return truncate("\n".join(lines))
+
+
+def tool_skill_read(args: dict[str, Any]) -> str:
+    raw_name = str(args.get("name") or "").strip()
+    if not raw_name:
+        raise ValueError("'name' is required")
+    resource = args.get("resource")
+    if resource is not None and not isinstance(resource, str):
+        raise ValueError("'resource' must be a relative path string")
+
+    sdir = _skills_dir()
+    norm = skill_loader._normalize_mod_id(raw_name) or raw_name.casefold()
+    approved, _ = skill_loader.discover_active_skills(
+        sdir,
+        prompt_unapproved=False,
+        only_skill_id=norm,
+    )
+    spec = approved.get(norm)
+    if spec is None:
+        approved_prompted, errs = skill_loader.discover_active_skills(
+            sdir,
+            prompt_unapproved=True,
+            only_skill_id=norm,
+        )
+        spec = approved_prompted.get(norm)
+        if spec is None:
+            if errs:
+                raise PermissionError(errs[0])
+            raise ValueError(f"skill {raw_name!r} not found in skills/; call skill_list to see installed skills")
+    return truncate(skill_loader.read_skill_content(spec, resource=resource))
+
+
 TOOL_HANDLERS = {
     "pc_system_info": lambda args: tool_system_info(),
     "pc_list": tool_list,
@@ -2915,6 +3011,8 @@ TOOL_HANDLERS = {
     "msg_inbox": tool_msg_inbox,
     "msg_wait": tool_msg_wait,
     "msg_reply": tool_msg_reply,
+    "skill_list": tool_skill_list,
+    "skill_read": tool_skill_read,
 }
 
 

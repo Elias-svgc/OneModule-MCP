@@ -1,4 +1,4 @@
-# ZeroScriptModify — Puente MCP de Blender
+# One Module Script — Puente MCP de Blender
 
 Esta carpeta conserva el servidor MCP y el plugin de **Blender**. Godot y Unity son ahora mods autocontenidos en `mods/godot/` y `mods/unity/`; Roblox Studio está en `mods/roblox/`.
 
@@ -31,7 +31,7 @@ Despues de modificar `config.json`, reinicia `bridge.py` (o usa **Restart MCP** 
 
 ### Blender (3.6+ / 4.x)
 - Automatico: `python engines/setup_engines.py install-blender`
-- Manual: en Blender abre **Edit > Preferences > Add-ons > Install...**, selecciona `engines/plugins/blender_zeroscript_bridge.py` y activa **ZeroScriptModify Live Bridge**.
+- Manual: en Blender abre **Edit > Preferences > Add-ons > Install...**, selecciona `engines/plugins/blender_zeroscript_bridge.py` y activa **One Module Script Live Bridge**.
 - El panel aparece en la vista 3D (**tecla N > pestana ZeroScript**). Al activarse empieza a escuchar en `127.0.0.1:17621`.
 
 ### Godot 4 y Unity

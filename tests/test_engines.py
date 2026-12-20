@@ -14,6 +14,8 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +24,7 @@ ENGINES_DIR = ROOT / "engines"
 if str(ENGINES_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINES_DIR))
 
+import sculptgl_mcp  # noqa: E402
 import setup_engines  # noqa: E402
 
 
@@ -187,6 +190,77 @@ class EngineMCPTests(unittest.TestCase):
             b_paths = setup_engines.install_blender_addon(target_dir=blender_addons)
             self.assertEqual(len(b_paths), 1)
             self.assertTrue(b_paths[0].is_file())
+
+    def test_sculptgl_mcp_cli_and_origin_host_security(self):
+        check = subprocess.run(
+            [sys.executable, str(ENGINES_DIR / "sculptgl_mcp.py"), "--check"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertIn("Result: OK", check.stdout)
+
+        hub = sculptgl_mcp.SculptGLBridgeHub(host="127.0.0.1", port=0)
+        hub.start()
+        try:
+            base_url = f"http://127.0.0.1:{hub.port}"
+            ext_id = sculptgl_mcp._expected_extension_id()
+            ext_origin = f"chrome-extension://{ext_id}" if ext_id else "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+            # 1. Cross-origin arbitrary webpage MUST be rejected with 403 and no wildcard CORS.
+            evil_req = urllib.request.Request(f"{base_url}/health", headers={"Origin": "https://evil.example"})
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(evil_req, timeout=5)
+            self.assertEqual(ctx.exception.code, 403)
+            self.assertIsNone(ctx.exception.headers.get("Access-Control-Allow-Origin"))
+            ctx.exception.close()
+
+            # 2. DNS-rebinding Host header MUST be rejected with 403 even without Origin.
+            rebind_req = urllib.request.Request(f"{base_url}/health", headers={"Host": "rebind.attacker.example:17624"})
+            with self.assertRaises(urllib.error.HTTPError) as ctx2:
+                urllib.request.urlopen(rebind_req, timeout=5)
+            self.assertEqual(ctx2.exception.code, 403)
+            ctx2.exception.close()
+
+            # 3. Legitimate extension Origin is accepted, echoes exact Origin (never '*'), and completes roundtrip.
+            reg_body = json.dumps({"url": "https://stephaneginier.com/sculptgl/"}).encode("utf-8")
+            reg_req = urllib.request.Request(
+                f"{base_url}/register",
+                data=reg_body,
+                headers={"Content-Type": "application/json", "Origin": ext_origin},
+                method="POST",
+            )
+            with urllib.request.urlopen(reg_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), ext_origin)
+
+            def _fake_extension_worker():
+                with urllib.request.urlopen(f"{base_url}/poll?timeout=5", timeout=8) as poll_resp:
+                    payload = json.loads(poll_resp.read().decode("utf-8"))
+                cmd = payload["command"]
+                res_body = json.dumps({
+                    "id": cmd["id"],
+                    "ok": True,
+                    "result": {"canvas": [800, 600], "action": cmd["action"]},
+                }).encode("utf-8")
+                res_req = urllib.request.Request(
+                    f"{base_url}/result",
+                    data=res_body,
+                    headers={"Content-Type": "application/json", "Origin": ext_origin},
+                    method="POST",
+                )
+                with urllib.request.urlopen(res_req, timeout=5):
+                    pass
+
+            worker = threading.Thread(target=_fake_extension_worker, daemon=True)
+            worker.start()
+            reply = hub.send_command("status", {}, timeout=5.0)
+            worker.join(timeout=5.0)
+            self.assertEqual(reply["canvas"], [800, 600])
+        finally:
+            hub.stop()
 
 
 if __name__ == "__main__":

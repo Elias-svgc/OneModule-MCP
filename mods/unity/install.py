@@ -21,7 +21,7 @@ def install_plugin(project_dir: Path) -> Path:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Instala el plugin del mod Unity de ZeroScriptModify.")
+    parser = argparse.ArgumentParser(description="Instala el plugin del mod Unity de One Module Script.")
     parser.add_argument("project_dir", help="Raiz del proyecto Unity (contiene Assets/)")
     args = parser.parse_args()
     target = install_plugin(Path(args.project_dir))

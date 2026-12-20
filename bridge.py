@@ -32,7 +32,22 @@ import threading
 import time
 from pathlib import Path
 
-from mod_loader import MODS_DIR, ask_mod_approval, discover_active_mods, show_mod_errors
+from mod_loader import (
+    APPROVAL_FILE,
+    MODS_DIR,
+    ask_mod_approval,
+    discover_active_mods,
+    find_external_tool,
+    mod_digest,
+    refresh_mod_approval,
+    show_mod_errors,
+)
+from skill_loader import (
+    SKILLS_DIR,
+    ask_skill_approval,
+    discover_active_skills,
+    show_skill_errors,
+)
 
 try:
     import websockets
@@ -510,15 +525,86 @@ def restart_self():
         os._exit(0)
 
 
+def _default_bridge_python():
+    py_exe = sys.executable
+    if os.name == "nt" and os.path.basename(py_exe).lower() == "pythonw.exe":
+        sibling_py = os.path.join(os.path.dirname(py_exe), "python.exe")
+        if os.path.isfile(sibling_py):
+            py_exe = sibling_py
+    return py_exe
+
+
+def _select_python_for_script(script_path, workdir, mod_folder=None):
+    """Usa el .venv local del mod si existe; si no, el Python del bridge."""
+    rel_candidates = (
+        os.path.join(".venv", "Scripts", "python.exe"),
+        os.path.join("venv", "Scripts", "python.exe"),
+    ) if os.name == "nt" else (
+        os.path.join(".venv", "bin", "python"),
+        os.path.join("venv", "bin", "python"),
+    )
+    roots = []
+    for base in (workdir, os.path.dirname(os.path.abspath(script_path)), mod_folder):
+        if base:
+            abs_base = os.path.abspath(base)
+            if abs_base not in roots:
+                roots.append(abs_base)
+    mod_root = os.path.abspath(mod_folder) if mod_folder else None
+    for base in roots:
+        for rel in rel_candidates:
+            cand = os.path.join(base, rel)
+            if not os.path.isfile(cand) or os.path.islink(cand):
+                continue
+            if mod_root:
+                try:
+                    if os.path.commonpath([ os.path.realpath(cand), os.path.realpath(mod_root) ]) != os.path.realpath(mod_root):
+                        continue
+                except ValueError:
+                    continue
+            return cand
+    return _default_bridge_python()
+
+
+def _prepare_spawn_command(cmd_parts, workdir, mod_folder=None):
+    """Resuelve interpretes Python/.venv, herramientas CLI y envoltorios .bat/.cmd en Windows."""
+    parts = list(cmd_parts)
+    if not parts:
+        raise ValueError("empty command")
+    first = parts[0]
+    if first.lower().endswith(".py"):
+        script = first if os.path.isabs(first) else os.path.join(workdir, first)
+        py_exe = _select_python_for_script(script, workdir, mod_folder=mod_folder)
+        parts = [py_exe, script] + parts[1:]
+    elif not os.path.isabs(first) and "/" not in first and "\\" not in first:
+        resolved_tool = find_external_tool(first)
+        if resolved_tool:
+            parts[0] = resolved_tool
+
+    display = " ".join(parts)
+    if sys.platform == "win32":
+        base = os.path.basename(parts[0]).lower()
+        if base in ("npx", "npm", "yarn", "pnpm", "bunx") or base.endswith((".bat", ".cmd")):
+            inner = subprocess.list2cmdline(parts)
+            return f'cmd.exe /d /s /c "{inner}"', inner
+    return parts, display
+
+
 # ══════════════════════════════════════════════════════════════════════════
 #  HARDENED MCP CLIENT  (one per server in config.json)
 # ══════════════════════════════════════════════════════════════════════════
 class MCPClient:
-    def __init__(self, server_id, command, args, env=None):
+    def __init__(self, server_id, command, args, env=None, cwd=None,
+                 bootstrap=None, bootstrap_cwd=None, mod_folder=None, approval_path=None):
         self.id = server_id
         self.command = command
         self.args = list(args or [])
         self.env = env or {}
+        self.cwd = str(cwd) if cwd else None
+        self.bootstrap = tuple(tuple(step) for step in (bootstrap or ()))
+        self.bootstrap_cwd = str(bootstrap_cwd) if bootstrap_cwd else None
+        self.mod_folder = str(mod_folder) if mod_folder else None
+        self.approval_path = str(approval_path) if approval_path else None
+        self._bootstrapped = False
         self.proc = None
         self.req_id = 1
         self.write_lock = threading.Lock()
@@ -558,39 +644,34 @@ class MCPClient:
         with self.start_lock:
             if self.is_alive():
                 return
-            cmd = [self._resolve(self.command)] + [self._resolve(a) for a in self.args]
-            # A bare .py command (relative paths resolve against the bridge dir)
-            # is run with the SAME interpreter the bridge itself uses, so it works
-            # even on installs where only the `py` launcher exists (no `python`
-            # on PATH).
-            if cmd[0].lower().endswith(".py"):
-                script = cmd[0]
-                if not os.path.isabs(script):
-                    script = os.path.join(HERE, script)
-                py_exe = sys.executable
-                if os.name == "nt" and os.path.basename(py_exe).lower() == "pythonw.exe":
-                    sibling_py = os.path.join(os.path.dirname(py_exe), "python.exe")
-                    if os.path.isfile(sibling_py):
-                        py_exe = sibling_py
-                cmd = [py_exe, script] + cmd[1:]
-            # On Windows, npx/npm/yarn/pnpm/bunx are .cmd shims that Popen can't
-            # launch directly (WinError 2). Run them through cmd.exe so any
-            # node-based MCP server "just works" from config.json.
-            if sys.platform == "win32":
-                base = os.path.basename(cmd[0]).lower()
-                if base in ("npx", "npm", "yarn", "pnpm", "bunx"):
-                    cmd = ["cmd.exe", "/c"] + cmd
+            workdir = HERE
+            if self.cwd:
+                resolved_cwd = self._resolve(self.cwd)
+                if not os.path.isabs(resolved_cwd):
+                    resolved_cwd = os.path.join(HERE, resolved_cwd)
+                if not os.path.isdir(resolved_cwd):
+                    self.start_error = (
+                        f"working directory not found: '{resolved_cwd}' "
+                        f"(configured for server '{self.id}')"
+                    )
+                    log(f"[{self.id}] {self.start_error}", "rd")
+                    raise FileNotFoundError(resolved_cwd)
+                workdir = resolved_cwd
+            raw_cmd = [self._resolve(self.command)] + [self._resolve(a) for a in self.args]
             env = dict(os.environ)
             for k, v in self.env.items():
                 env[k] = self._resolve(v)
-            log(f"[{self.id}] launching  ({' '.join(cmd)})", "cy")
+            if self.bootstrap and not self._bootstrapped:
+                self._run_bootstrap(workdir, env)
+            popen_cmd, display_cmd = _prepare_spawn_command(raw_cmd, workdir, mod_folder=self.mod_folder)
+            log(f"[{self.id}] launching  ({display_cmd})", "cy")
             with _Spinner(f"    [{self.id}] starting..."):
                 try:
                     creationflags = 0
                     if os.name == "nt":
                         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                     self.proc = subprocess.Popen(
-                        cmd,
+                        popen_cmd,
                         stdin=subprocess.PIPE,
                         stdout=subprocess.PIPE,
                         stderr=subprocess.PIPE,
@@ -598,24 +679,24 @@ class MCPClient:
                         bufsize=1,
                         encoding="utf-8",
                         errors="replace",
-                        cwd=HERE,
+                        cwd=workdir,
                         env=env,
                         creationflags=creationflags,
                     )
                 except FileNotFoundError:
-                    # The OS couldn't find cmd[0] at all - this is a config
+                    # The OS couldn't find raw_cmd[0] at all - this is a config
                     # problem (missing dependency, typo, not on PATH), not a
                     # transient crash. Auto-restart will keep retrying (the
                     # user may install it later), but name the real cause so
                     # it doesn't just look like an endless silent restart loop.
                     self.start_error = (
-                        f"command not found: '{cmd[0]}' - is it installed and on PATH? "
+                        f"command not found: '{raw_cmd[0]}' - is it installed and on PATH? "
                         f"(configured for server '{self.id}')"
                     )
                     log(f"[{self.id}] {self.start_error}", "rd")
                     raise
                 except OSError as e:
-                    self.start_error = f"could not launch '{cmd[0]}': {e}"
+                    self.start_error = f"could not launch '{raw_cmd[0]}': {e}"
                     log(f"[{self.id}] {self.start_error}", "rd")
                     raise
                 else:
@@ -645,6 +726,70 @@ class MCPClient:
                     time.sleep(1.0)
             log(f"[{self.id}] MCP server up  ({len(self.tools_cache)} tools advertised)", "cy")
 
+    def _run_bootstrap(self, workdir, env):
+        boot_dir = workdir
+        if self.bootstrap_cwd:
+            resolved_boot = self._resolve(self.bootstrap_cwd)
+            if not os.path.isabs(resolved_boot):
+                resolved_boot = os.path.join(HERE, resolved_boot)
+            if os.path.isdir(resolved_boot):
+                boot_dir = resolved_boot
+        pre_digest = None
+        if self.mod_folder:
+            try:
+                pre_digest = mod_digest(Path(self.mod_folder))
+            except Exception:
+                pre_digest = None
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        for step in self.bootstrap:
+            resolved_step = [self._resolve(item) for item in step]
+            popen_cmd, disp = _prepare_spawn_command(resolved_step, boot_dir, mod_folder=self.mod_folder)
+            log(f"[{self.id}] preparing mod  ({disp})", "cy")
+            try:
+                res = subprocess.run(
+                    popen_cmd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    cwd=boot_dir,
+                    env=env,
+                    timeout=300,
+                    creationflags=creationflags,
+                )
+            except FileNotFoundError as exc:
+                self.start_error = (
+                    f"mod preparation tool not found ('{resolved_step[0]}'): "
+                    f"install it and press Restart MCP"
+                )
+                log(f"[{self.id}] {self.start_error}", "rd")
+                raise RuntimeError(self.start_error) from exc
+            except subprocess.TimeoutExpired as exc:
+                self.start_error = f"mod preparation timed out after 300s ({disp})"
+                log(f"[{self.id}] {self.start_error}", "rd")
+                raise RuntimeError(self.start_error) from exc
+            if res.returncode != 0:
+                combined = "\n".join(
+                    ln.strip() for ln in ((res.stderr or "") + "\n" + (res.stdout or "")).splitlines() if ln.strip()
+                )
+                tail = combined[-320:] if combined else f"exit code {res.returncode}"
+                self.start_error = f"mod preparation failed ({disp}): {tail}"
+                log(f"[{self.id}] {self.start_error}", "rd")
+                raise RuntimeError(self.start_error)
+        self._bootstrapped = True
+        if self.mod_folder:
+            try:
+                appr = Path(self.approval_path) if self.approval_path else APPROVAL_FILE
+                refresh_mod_approval(
+                    self.id,
+                    Path(self.mod_folder),
+                    approval_path=appr,
+                    expected_previous_digest=pre_digest,
+                )
+            except Exception as exc:
+                log(f"[{self.id}] could not refresh post-build approval digest: {exc}", "yl")
+
     def is_alive(self):
         return self.proc is not None and self.proc.poll() is None
 
@@ -663,21 +808,45 @@ class MCPClient:
                 except Exception:
                     pass
             self.pending.clear()
-        if self.proc:
+        proc = self.proc
+        self.proc = None
+        if proc:
+            try:
+                if proc.stdin:
+                    proc.stdin.close()
+            except Exception:
+                pass
             # proc.terminate() (TerminateProcess on Windows) only kills THIS
             # pid. A configured server command may spawn child processes, so
             # taskkill /T avoids leaving them behind when restarting the server.
             try:
                 if sys.platform == "win32":
+                    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                     subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(self.proc.pid)],
-                        capture_output=True, timeout=8,
+                        ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                        capture_output=True, timeout=8, creationflags=creationflags,
                     )
                 else:
-                    self.proc.terminate()
+                    proc.terminate()
             except Exception:
                 pass
-        self.proc = None
+            try:
+                proc.wait(timeout=3)
+            except Exception:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=2)
+                except Exception:
+                    pass
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except Exception:
+                    pass
+            reader = self._reader_thread
+            if reader is not None and reader.is_alive() and reader is not threading.current_thread():
+                reader.join(timeout=1.0)
 
     # ── io threads ────────────────────────────────────────────────────────
     def _reader(self, proc):
@@ -858,13 +1027,33 @@ def roblox_public_schema(name, schema):
 #  MANAGER  - aggregates every MCP server, routes by tool name.
 # ══════════════════════════════════════════════════════════════════════════
 class MCPManager:
-    def __init__(self, config_path=CONFIG_PATH, mods_dir=MODS_DIR, mod_approve=ask_mod_approval):
+    def __init__(self, config_path=CONFIG_PATH, mods_dir=MODS_DIR, mod_approve=ask_mod_approval,
+                 approval_path=None, mod_error_notify=show_mod_errors,
+                 skills_dir=None, skill_approve=ask_skill_approval,
+                 skill_approval_path=None, skill_error_notify=show_skill_errors):
         self.clients = {}          # server_id -> MCPClient
-        self.specs = {}            # server_id -> {command, args, env}
+        self.specs = {}            # server_id -> {command, args, env, ...}
         self.config_path = str(config_path)
         self.mods_dir = Path(mods_dir)
+        self.approval_path = Path(approval_path) if approval_path else (self.mods_dir / ".approved.json")
         self.mod_approve = mod_approve
+        self.mod_error_notify = mod_error_notify
         self.mod_errors = []
+        if skills_dir is not None:
+            self.skills_dir = Path(skills_dir) if skills_dir else None
+        elif self.mods_dir.resolve() == MODS_DIR.resolve():
+            self.skills_dir = SKILLS_DIR
+        else:
+            self.skills_dir = None
+        self.skill_approval_path = (
+            Path(skill_approval_path)
+            if skill_approval_path
+            else (self.skills_dir / ".approved.json" if self.skills_dir else None)
+        )
+        self.skill_approve = skill_approve
+        self.skill_error_notify = skill_error_notify
+        self.skills = {}
+        self.skill_errors = []
         self.agent_clients = {}    # (server_id, agent_key) -> MCPClient dedicado por IA
         self.tab_agents = {}       # (server_id, tab_id) -> (agent_key, effective_agent_name)
         self.roblox_studio = {}    # str(tab_id) -> last studio_id that tab chose
@@ -876,21 +1065,71 @@ class MCPManager:
         self.clients.clear()
         self.specs.clear()
         servers = dict(_read_config(self.config_path).get("mcpServers", {}) or {})
-        mods, self.mod_errors = discover_active_mods(self.mods_dir, approve=self.mod_approve)
+        mods, self.mod_errors = discover_active_mods(
+            self.mods_dir,
+            approval_path=self.approval_path,
+            approve=self.mod_approve,
+        )
         for detail in self.mod_errors:
             log(f"[mods] skipped {detail}", "yl")
-        show_mod_errors(self.mod_errors)
+        if self.mod_error_notify:
+            self.mod_error_notify(self.mod_errors)
+        if self.skills_dir is not None:
+            self.skills, self.skill_errors = discover_active_skills(
+                self.skills_dir,
+                approval_path=self.skill_approval_path,
+                approve=self.skill_approve,
+            )
+            for detail in self.skill_errors:
+                log(f"[skills] skipped {detail}", "yl")
+            if self.skill_error_notify:
+                self.skill_error_notify(self.skill_errors)
+            if self.skills:
+                log(f"loaded {len(self.skills)} approved skill(s): {', '.join(self.skills)}", "cy")
         for sid, mod in mods.items():
             if sid in servers:
                 log(f"[mods] skipped {sid}: conflicts with config.json server id", "yl")
                 continue
-            servers[sid] = {"command": mod.command, "args": mod.args, "env": mod.env}
+            servers[sid] = {
+                "command": mod.command,
+                "args": mod.args,
+                "env": mod.env,
+                "cwd": str(mod.cwd or mod.folder),
+                "bootstrap": mod.bootstrap,
+                "bootstrap_cwd": str(mod.bootstrap_cwd) if mod.bootstrap_cwd else None,
+                "mod_folder": str(mod.folder),
+                "approval_path": str(self.approval_path),
+            }
         for sid, spec in servers.items():
             cmd = spec.get("command")
             args = list(spec.get("args") or [])
             env = dict(spec.get("env") or {})
-            self.specs[sid] = {"command": cmd, "args": args, "env": env}
-            self.clients[sid] = MCPClient(sid, cmd, args, env)
+            cwd = spec.get("cwd")
+            bootstrap = tuple(spec.get("bootstrap") or ())
+            bootstrap_cwd = spec.get("bootstrap_cwd")
+            mod_folder = spec.get("mod_folder")
+            appr_path = spec.get("approval_path")
+            self.specs[sid] = {
+                "command": cmd,
+                "args": args,
+                "env": env,
+                "cwd": cwd,
+                "bootstrap": bootstrap,
+                "bootstrap_cwd": bootstrap_cwd,
+                "mod_folder": mod_folder,
+                "approval_path": appr_path,
+            }
+            self.clients[sid] = MCPClient(
+                sid,
+                cmd,
+                args,
+                env,
+                cwd=cwd,
+                bootstrap=bootstrap,
+                bootstrap_cwd=bootstrap_cwd,
+                mod_folder=mod_folder,
+                approval_path=appr_path,
+            )
         log(f"configured {len(self.clients)} MCP server(s): {', '.join(self.clients) or '(none)'}", "cy")
 
     def start_all(self):
@@ -1031,6 +1270,9 @@ class MCPManager:
                 spec.get("command"),
                 extra_args,
                 env,
+                cwd=spec.get("cwd"),
+                mod_folder=spec.get("mod_folder"),
+                approval_path=spec.get("approval_path"),
             )
             self.agent_clients[key] = dedicated
             log(f"[{holder.id}] spawning dedicated MCP worker for AI '{effective_agent}'", "cy")
@@ -1495,6 +1737,7 @@ async def handler(ws):
                     "alive": mgr.any_alive(), "ok": ok, "error": err,
                     "servers": mgr.health(), "tools": mgr.list_tools(),
                 }))
+                await broadcast_status()
 
             else:
                 await ws.send(json.dumps({
@@ -1643,7 +1886,7 @@ async def wake_watch():
 
 
 async def main():
-    _safe_print(f"\n{C['cy']}  ZeroScript Bridge v{BRIDGE_VERSION}{C['reset']}  {C['dim']}- local PC agent - ws://{HOST}:{PORT}{C['reset']}\n")
+    _safe_print(f"\n{C['cy']}  One Module Script Bridge v{BRIDGE_VERSION}{C['reset']}  {C['dim']}- local PC agent - ws://{HOST}:{PORT}{C['reset']}\n")
     log(f"===== BRIDGE START  v{BRIDGE_VERSION}  pid={os.getpid()}  log={LOG_PATH} =====", "cy")
     mgr.load_config()
 
