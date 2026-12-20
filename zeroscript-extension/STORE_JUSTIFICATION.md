@@ -1,6 +1,6 @@
 # Chrome Web Store & Microsoft Edge Add-ons — Review & Privacy Justifications
 
-Use the verified texts below when submitting **One Module Script** (`zeroscript-extension/`) to the **Chrome Web Store Developer Dashboard** or **Microsoft Partner Center (Edge Add-ons)**.
+Use the verified texts below when submitting **OneModule MCP** (`zeroscript-extension/`) to the **Chrome Web Store Developer Dashboard** or **Microsoft Partner Center (Edge Add-ons)**.
 
 ---
 
@@ -29,7 +29,7 @@ Use the verified texts below when submitting **One Module Script** (`zeroscript-
    - `https://chat.qwen.ai/*`
    - `https://arena.ai/*`, `https://www.arena.ai/*`, `https://lmarena.ai/*`, `https://www.lmarena.ai/*`, `https://beta.lmarena.ai/*`, `https://chat.lmsys.org/*`
    - `https://www.meta.ai/*`, `https://meta.ai/*`
-   > **Justification:** Required to inject the One Module Script control bar (`core/main.js` + provider DOM adapter) on the AI chat sites chosen by the user, read fenced JSON / `###LUA###` tool blocks emitted in the assistant's reply when the user clicks **Start agent**, and return local tool outputs into the chat composer. Inactive until the user explicitly starts an agent session in that tab.
+   > **Justification:** Required to inject the OneModule MCP control bar (`core/main.js` + provider DOM adapter) on the AI chat sites chosen by the user, read fenced JSON / `###LUA###` tool blocks emitted in the assistant's reply when the user clicks **Start agent**, and return local tool outputs into the chat composer. Inactive until the user explicitly starts an agent session in that tab.
 
 2. **3D Sculpting Web Viewport (`1` pattern):**
    - `https://stephaneginier.com/sculptgl/*`

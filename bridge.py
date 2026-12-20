@@ -1886,7 +1886,7 @@ async def wake_watch():
 
 
 async def main():
-    _safe_print(f"\n{C['cy']}  One Module Script Bridge v{BRIDGE_VERSION}{C['reset']}  {C['dim']}- local PC agent - ws://{HOST}:{PORT}{C['reset']}\n")
+    _safe_print(f"\n{C['cy']}  OneModule MCP Bridge v{BRIDGE_VERSION}{C['reset']}  {C['dim']}- local PC agent - ws://{HOST}:{PORT}{C['reset']}\n")
     log(f"===== BRIDGE START  v{BRIDGE_VERSION}  pid={os.getpid()}  log={LOG_PATH} =====", "cy")
     mgr.load_config()
 

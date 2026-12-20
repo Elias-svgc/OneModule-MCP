@@ -1,5 +1,5 @@
-https://elias136189.github.io/One-Module-Script/
-https://elias136189.github.io/One-Module-Script/en/
-https://elias136189.github.io/One-Module-Script/es/
-https://elias136189.github.io/One-Module-Script/privacy.html
-https://elias136189.github.io/One-Module-Script/llms.txt
+https://elias136189.github.io/OneModule-MCP/
+https://elias136189.github.io/OneModule-MCP/en/
+https://elias136189.github.io/OneModule-MCP/es/
+https://elias136189.github.io/OneModule-MCP/privacy.html
+https://elias136189.github.io/OneModule-MCP/llms.txt

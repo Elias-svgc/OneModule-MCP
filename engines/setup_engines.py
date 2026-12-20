@@ -150,7 +150,7 @@ def install_blender_addon(target_dir: Path | None = None) -> list[Path]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Configura el servidor MCP y plugin de Blender para One Module Script."
+        description="Configura el servidor MCP y plugin de Blender para OneModule MCP."
     )
     sub = parser.add_subparsers(dest="action", required=True)
 
@@ -191,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         paths = install_blender_addon(target)
         for p in paths:
             print(f"Addon de Blender copiado en: {p}")
-        print("Activalo en Blender: Edit > Preferences > Add-ons > One Module Script Live Bridge.")
+        print("Activalo en Blender: Edit > Preferences > Add-ons > OneModule MCP Live Bridge.")
         return 0
     return 2
 

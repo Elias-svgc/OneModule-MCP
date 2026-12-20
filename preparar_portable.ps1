@@ -202,7 +202,7 @@ try {
         & $PyExe -c "import pathlib, sys; p=pathlib.Path(sys.argv[1]); p.write_text('ok'); p.unlink()" $cfaTest *> $null
         if ($LASTEXITCODE -ne 0) {
             Say "[portable] AVISO: Windows Defender (Acceso controlado a carpetas) impide a runtime\python\python.exe escribir en esta carpeta."
-            Say "[portable]        En otro PC (o moviendo el proyecto fuera de Documentos, p. ej. C:\One Module Script) funcionara sin restricciones."
+            Say "[portable]        En otro PC (o moviendo el proyecto fuera de Documentos, p. ej. C:\OneModule MCP) funcionara sin restricciones."
         }
     } finally {
         $ErrorActionPreference = $prevEap

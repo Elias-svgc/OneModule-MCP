@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArG7BkJXLo2jkLEym60yUTdHP+vcsdewG9DgBI9ikBqyvGjf6p0V42VSp45J6goCaXwW9hFNHT/qtm0g9R/CkA1/C1NRUIbSi5n9s/zsvFlwXu1O+49lSpdLFxH7+KBwFYMacnnCwwUz6fOGPaUPS1cdA3dL8qW5tKvBS/FT/f7Rno/JwPVv0SU6/QTY6rhhsithhBcUgsQfWG/6GU7tA75QQkFKMCSHpUQwt7xpd9KtT8d/JGU9f8V0tJM3T73/YnCz1Ey/SF42/x1/xypHvMg16FfmiHcC59ljN6GnbblBqGtt3yYm/PUhfLuSHyKhXCLOg9iBlTfnalkyPRPZ8zQIDAQAB",
-  "name": "One Module Script",
+  "name": "OneModule MCP",
   "version": "0.9.1",
   "version_name": "1.0.0-beta.1",
   "description": "Connect Claude, ChatGPT, DeepSeek, Gemini, AI Studio, Grok, Mistral, Kimi, GLM, Qwen, Arena or Meta AI to local files, MCP mods and skills via a local bridge.",
@@ -45,7 +45,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "One Module Script",
+    "default_title": "OneModule MCP",
     "default_icon": {
       "16": "icon.png",
       "48": "icon.png",

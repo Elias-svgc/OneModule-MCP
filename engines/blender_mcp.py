@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Servidor MCP para controlar Blender desde One Module Script.
+"""Servidor MCP para controlar Blender desde OneModule MCP.
 
 Soporta dos modos complementarios:
   1. En vivo (live): conecta por TCP local (127.0.0.1:17621) al addon

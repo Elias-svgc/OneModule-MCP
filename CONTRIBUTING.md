@@ -1,10 +1,10 @@
-# Contributing to One Module Script
+# Contributing to OneModule MCP
 
-Thank you for contributing to **One Module Script**! Because this project bridges AI models with local files, shells, and desktop windows, we hold every change to strict safety, portability, and zero-dependency standards.
+Thank you for contributing to **OneModule MCP**! Because this project bridges AI models with local files, shells, and desktop windows, we hold every change to strict safety, portability, and zero-dependency standards.
 
 ## License & Attribution (GPL-3.0)
 
-One Module Script is distributed under the **GNU General Public License v3.0 (GPL-3.0)** and derives from [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free).
+OneModule MCP is distributed under the **GNU General Public License v3.0 (GPL-3.0)** and derives from [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free).
 - By submitting a pull request, you agree that your contribution is licensed under **GPL-3.0-or-later**.
 - Never remove `SPDX-License-Identifier: GPL-3.0-or-later` headers, [LICENSE](LICENSE), or [NOTICE.md](NOTICE.md).
 
@@ -17,7 +17,7 @@ One Module Script is distributed under the **GNU General Public License v3.0 (GP
    - Do not use `eval()`, `new Function()`, `<all_urls>`, or remote code in `zeroscript-extension/`.
    - Never open URLs or custom URI handlers via `cmd.exe`, PowerShell, `explorer`, or `webbrowser` inside MCP tools.
 3. **Windows batch line endings & paths:**
-   - All `.bat` and `.cmd` files **must** use `CRLF` (`\r\n`) line endings (`cmd.exe` fails on `goto`/labels with `LF`) and quote paths so directories with spaces (e.g. `C:\...\One Module Script`) always work.
+   - All `.bat` and `.cmd` files **must** use `CRLF` (`\r\n`) line endings (`cmd.exe` fails on `goto`/labels with `LF`) and quote paths so directories with spaces (e.g. `C:\...\OneModule MCP`) always work.
    - Never commit personal machine paths (`C:\Users\<your-name>`) or local runtime files (`pc_agent_config.json`, `despertar_config.json`, `mods/.approved.json`, `skills/.approved.json`).
 
 ## Local Verification (Required Before Opening a PR)

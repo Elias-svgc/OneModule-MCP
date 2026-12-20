@@ -1,7 +1,7 @@
-# One Module Script - Documentación del proyecto
+# OneModule MCP - Documentación del proyecto
 
 > Documento generado el 15-nov-2026 y actualizado el 20-dic-2026 leyendo el código y la configuración reales de la carpeta
-> `%USERPROFILE%\Documents\Monero\One Module Script` (Beta `0.4.0`).
+> `%USERPROFILE%\Documents\Monero\OneModule MCP` (Beta `0.4.0`).
 > La carpeta se llamó antes `ZeroScript-Free-1.5.5 - copia`; las rutas antiguas que aparecen en
 > `backups\` y `logs\` son históricas.
 > Lo que aparece como "verificado" se comprobó ejecutando o leyendo el archivo; lo marcado como

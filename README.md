@@ -1,8 +1,8 @@
 **English** · [Español](README.es.md)
 
-# One Module Script — Local Windows MCP Bridge for Web AI Chats & Desktop Clients
+# OneModule MCP — Local Windows Bridge for Web AI Chats & Desktop Clients
 
-**One Module Script** is an open-source, local-first Model Context Protocol (MCP) bridge and Manifest V3 browser extension for Windows 10/11 (GPL-3.0). It connects 12 web AI chats—including ChatGPT, Claude, Gemini, and DeepSeek—plus desktop MCP clients like Claude Desktop to local project files, terminal tools, 3D/game-engine mods, and `SKILL.md` skills without API keys.
+**OneModule MCP** is an open-source, local-first Model Context Protocol (MCP) bridge and Manifest V3 browser extension for Windows 10/11 (GPL-3.0). It connects 12 web AI chats—including ChatGPT, Claude, Gemini, and DeepSeek—plus desktop MCP clients like Claude Desktop to local project files, terminal tools, 3D/game-engine mods, and `SKILL.md` skills without API keys.
 
 > **Beta release (`v1.0.0-beta.1` target)** — formerly *ZeroScript Modify*, derived from [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free). Distributed under the **GNU GPL-3.0** license and subject to the original project's copyright and attribution notices. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
@@ -10,7 +10,7 @@
 
 ## Visual Overview
 
-<!-- DEMO PLACEHOLDER: Replace the block below with ![One Module Script Demo](assets/demo.gif) (recommended: 1280x720, < 5 MB) showing start.bat + browser bar + live file/Studio tool call -->
+<!-- DEMO PLACEHOLDER: Replace the block below with ![OneModule MCP Demo](assets/demo.gif) (recommended: 1280x720, < 5 MB) showing start.bat + browser bar + live file/Studio tool call -->
 > **Demo capture slot (`assets/demo.gif` / `assets/demo.png`)**
 > *Workflow:* `start.bat` launches the local WebSocket-to-MCP bridge on `127.0.0.1:17613` → the Chrome/Edge extension injects an unobtrusive control bar into your chosen AI chat → every file edit, command, window capture, or external MCP mod requires your local permission.
 
@@ -56,7 +56,7 @@
 
 ## Honest Comparison vs. Alternatives
 
-| Criterion | Standard Web AI Chat Alone | Desktop / CLI Agents (Cursor, Claude Code, Claude Desktop) | One Module Script |
+| Criterion | Standard Web AI Chat Alone | Desktop / CLI Agents (Cursor, Claude Code, Claude Desktop) | OneModule MCP |
 | :--- | :--- | :--- | :--- |
 | **API key or paid IDE required** | No (works on free web tiers) | Paid subscription or per-token API key required for heavy coding | **No API key required**; uses your existing web AI accounts **and/or** desktop MCP clients |
 | **Direct local file & shell access** | No (manual copy-paste) | Yes (native) | **Yes** (workspace-scoped with confirmation prompts) |
@@ -78,21 +78,21 @@
 
 1. **Clone or extract the repository:**
    ```powershell
-   git clone https://github.com/Elias136189/One-Module-Script.git
-   cd "One-Module-Script"
+   git clone https://github.com/Elias136189/OneModule-MCP.git
+   cd "OneModule-MCP"
    ```
 2. **Start the local bridge:**
    ```bat
    start.bat
    ```
-   Keep the `One Module Script Bridge` console window open while working. On first launch it creates `pc_agent_config.json` from `pc_agent_config.example.json` (with `allow_shell: false` and `allow_outside_workspace: false` by default).
+   Keep the `OneModule MCP Bridge` console window open while working. On first launch it creates `pc_agent_config.json` from `pc_agent_config.example.json` (with `allow_shell: false` and `allow_outside_workspace: false` by default).
 3. **Load the browser extension:**
    - Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
    - Enable **Developer mode**.
    - Click **Load unpacked** and select the `zeroscript-extension` folder inside this repository.
 4. **Connect an AI chat:**
    - Open any supported chat (e.g. `https://chat.deepseek.com`, `https://claude.ai`, `https://chatgpt.com`, or `https://gemini.google.com`).
-   - Click **Start agent** in the top One Module Script bar and ask the AI to inspect or work on your project.
+   - Click **Start agent** in the top OneModule MCP bar and ask the AI to inspect or work on your project.
 
 ### Optional: Install External MCP Mods or Skills from GitHub
 

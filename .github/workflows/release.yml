@@ -55,8 +55,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
 
           # 1. Clean Windows application bundle from tracked git files
-          $appZip = "dist/One-Module-Script-$tag-windows.zip"
-          git archive --format=zip --prefix="One-Module-Script/" -o $appZip HEAD
+          $appZip = "dist/OneModule-MCP-$tag-windows.zip"
+          git archive --format=zip --prefix="OneModule-MCP/" -o $appZip HEAD
 
           # 2. Unpacked extension bundle (preserves static RSA 'key' for automatic bridge.py Origin matching)
           $stageUnpacked = New-Item -ItemType Directory -Force -Path "dist/_stage_unpacked/zeroscript-extension"
@@ -68,14 +68,14 @@ jobs:
               New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
               Copy-Item -LiteralPath $_.FullName -Destination $dst -Force
             }
-          $unpackedZip = "dist/One-Module-Script-extension-$tag-unpacked.zip"
+          $unpackedZip = "dist/OneModule-MCP-extension-$tag-unpacked.zip"
           Compress-Archive -Path "dist/_stage_unpacked/zeroscript-extension" -DestinationPath $unpackedZip -Force
 
           # 3. Web Store extension bundle (omits 'key' field for Chrome Web Store / Edge Add-ons upload)
           $stageStore = New-Item -ItemType Directory -Force -Path "dist/_stage_store"
           Copy-Item -Path "dist/_stage_unpacked/zeroscript-extension/*" -Destination $stageStore.FullName -Recurse -Force
           python -c "import json, pathlib; p = pathlib.Path('dist/_stage_store/manifest.json'); d = json.loads(p.read_text(encoding='utf-8')); d.pop('key', None); p.write_text(json.dumps(d, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')"
-          $storeZip = "dist/One-Module-Script-extension-$tag-webstore.zip"
+          $storeZip = "dist/OneModule-MCP-extension-$tag-webstore.zip"
           Compress-Archive -Path "dist/_stage_store/*" -DestinationPath $storeZip -Force
 
           Remove-Item -Recurse -Force "dist/_stage_unpacked", "dist/_stage_store"
@@ -105,16 +105,16 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $isPrerelease = $tag -match "-(alpha|beta|rc)"
           $notes = @(
-            "## One Module Script $tag",
+            "## OneModule MCP $tag",
             "",
             "### Verify Artifact Provenance & Integrity",
             "Verify cryptographic build provenance via GitHub CLI:",
             '```powershell',
-            "gh attestation verify One-Module-Script-$tag-windows.zip --repo ${{ github.repository }}",
+            "gh attestation verify OneModule-MCP-$tag-windows.zip --repo ${{ github.repository }}",
             '```',
             "Or verify the SHA-256 checksum on Windows PowerShell:",
             '```powershell',
-            "Get-FileHash .\One-Module-Script-$tag-windows.zip -Algorithm SHA256",
+            "Get-FileHash .\OneModule-MCP-$tag-windows.zip -Algorithm SHA256",
             '```',
             "",
             "See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/$tag/CHANGELOG.md) for full release notes."
@@ -126,7 +126,7 @@ jobs:
             "dist/*.zip",
             "dist/*.sha256",
             "dist/SHA256SUMS.txt",
-            "--title", "One Module Script $tag",
+            "--title", "OneModule MCP $tag",
             "--notes-file", "dist/RELEASE_NOTES.md"
           )
           if ($isPrerelease) {

@@ -1,12 +1,12 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.Elias136189/one-module-script",
-  "title": "One Module Script",
+  "name": "io.github.Elias136189/onemodule-mcp",
+  "title": "OneModule MCP",
   "description": "Local Windows MCP bridge for 12 web AI chats, Claude Desktop, 3D/game engine mods, and SKILL.md.",
   "version": "1.0.0-beta.1",
-  "websiteUrl": "https://elias136189.github.io/One-Module-Script/",
+  "websiteUrl": "https://elias136189.github.io/OneModule-MCP/",
   "repository": {
-    "url": "https://github.com/Elias136189/One-Module-Script",
+    "url": "https://github.com/Elias136189/OneModule-MCP",
     "source": "github"
   }
 }

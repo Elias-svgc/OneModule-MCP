@@ -1,4 +1,4 @@
-# Mods de One Module Script
+# Mods de OneModule MCP
 
 Cada subcarpeta dentro de `mods/` es un servidor MCP opcional. El bridge examina `mods/*` al arrancar y cuando se pulsa **Restart MCP** en la extensión. Una carpeta activa aporta un servidor MCP aislado cuyo directorio de trabajo (`cwd`) es su propia carpeta (o subproyecto detectado) por defecto; una carpeta mal formada muestra una alerta de Windows con el error, se registra en el log y no afecta a los demás servidores.
 

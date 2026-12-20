@@ -1,25 +1,25 @@
-# One Module Script
+# OneModule MCP
 
 > Open-source, local-first Model Context Protocol (MCP) bridge and Manifest V3 browser extension for Windows 10/11 (GNU GPL-3.0) connecting 12 web AI chats and desktop MCP clients to local files, 3D/game-engine mods, and reusable `SKILL.md` skills without API keys.
 
-One Module Script provides two local entry points on Windows: `bridge.py` (`ws://127.0.0.1:17613`) for browser AI chats via `zeroscript-extension/`, and `pc_agent_mcp.py` (`stdio` JSON-RPC 2.0, MCP `2024-11-05` through `2025-11-25`) for standalone MCP clients such as Claude Desktop, Antigravity, OpenCode, Cursor, Windsurf, Cline, and Continue.
+OneModule MCP provides two local entry points on Windows: `bridge.py` (`ws://127.0.0.1:17613`) for browser AI chats via `zeroscript-extension/`, and `pc_agent_mcp.py` (`stdio` JSON-RPC 2.0, MCP `2024-11-05` through `2025-11-25`) for standalone MCP clients such as Claude Desktop, Antigravity, OpenCode, Cursor, Windsurf, Cline, and Continue.
 
 ## Documentation
 
-- [English Overview](https://elias136189.github.io/One-Module-Script/en/): Full Windows setup guide, platform compatibility matrix, security model, and Sigstore attestation commands.
-- [Documentación en Español](https://elias136189.github.io/One-Module-Script/es/): Guía completa en español de instalación, matriz de compatibilidad, seguridad local y uso de mods/skills.
-- [Extension Privacy Policy](https://elias136189.github.io/One-Module-Script/privacy.html): Zero-telemetry privacy policy and per-permission Manifest V3 explanation.
+- [English Overview](https://elias136189.github.io/OneModule-MCP/en/): Full Windows setup guide, platform compatibility matrix, security model, and Sigstore attestation commands.
+- [Documentación en Español](https://elias136189.github.io/OneModule-MCP/es/): Guía completa en español de instalación, matriz de compatibilidad, seguridad local y uso de mods/skills.
+- [Extension Privacy Policy](https://elias136189.github.io/OneModule-MCP/privacy.html): Zero-telemetry privacy policy and per-permission Manifest V3 explanation.
 
 ## Installation & MCP Registry
 
-- [LLM Installation Guide](https://github.com/Elias136189/One-Module-Script/blob/main/llms-install.md): Deterministic step-by-step instructions for AI coding agents to install, verify, and register `pc_agent_mcp.py`.
-- [MCP Client Configuration Guide](https://github.com/Elias136189/One-Module-Script/blob/main/MCP_CLIENTS.md): Connecting `pc_agent_mcp.py` to Claude Desktop, OpenCode V2, Antigravity, and shared AI mailboxes.
-- [Official MCP Registry Metadata](https://github.com/Elias136189/One-Module-Script/blob/main/server.json): Registry manifest (`io.github.Elias136189/one-module-script`, version `1.0.0-beta.1`).
+- [LLM Installation Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/llms-install.md): Deterministic step-by-step instructions for AI coding agents to install, verify, and register `pc_agent_mcp.py`.
+- [MCP Client Configuration Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/MCP_CLIENTS.md): Connecting `pc_agent_mcp.py` to Claude Desktop, OpenCode V2, Antigravity, and shared AI mailboxes.
+- [Official MCP Registry Metadata](https://github.com/Elias136189/OneModule-MCP/blob/main/server.json): Registry manifest (`io.github.Elias136189/onemodule-mcp`, version `1.0.0-beta.1`).
 
 ## Architecture, Mods & Security
 
-- [English Repository README](https://github.com/Elias136189/One-Module-Script/blob/main/README.md): Source tree overview, comparison table, verification suite, and troubleshooting.
-- [Mods System Guide](https://github.com/Elias136189/One-Module-Script/blob/main/mods/README.md): Installing and approving isolated stdio MCP mods (`roblox`, `godot`, `unity`, and external GitHub repos) with SHA-256 hashing.
-- [Skills System Guide](https://github.com/Elias136189/One-Module-Script/blob/main/skills/README.md): Loading `.md` files and standard `SKILL.md` directories (`scripts/`, `references/`, `assets/`) via `skill_list` and `skill_read`.
-- [3D Engines Guide](https://github.com/Elias136189/One-Module-Script/blob/main/engines/README.md): Blender and SculptGL MCP server configuration and loopback origin verification.
-- [Security Policy](https://github.com/Elias136189/One-Module-Script/blob/main/SECURITY.md): Supported versions, Private Vulnerability Reporting, and local security boundaries.
+- [English Repository README](https://github.com/Elias136189/OneModule-MCP/blob/main/README.md): Source tree overview, comparison table, verification suite, and troubleshooting.
+- [Mods System Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/mods/README.md): Installing and approving isolated stdio MCP mods (`roblox`, `godot`, `unity`, and external GitHub repos) with SHA-256 hashing.
+- [Skills System Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/skills/README.md): Loading `.md` files and standard `SKILL.md` directories (`scripts/`, `references/`, `assets/`) via `skill_list` and `skill_read`.
+- [3D Engines Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/engines/README.md): Blender and SculptGL MCP server configuration and loopback origin verification.
+- [Security Policy](https://github.com/Elias136189/OneModule-MCP/blob/main/SECURITY.md): Supported versions, Private Vulnerability Reporting, and local security boundaries.

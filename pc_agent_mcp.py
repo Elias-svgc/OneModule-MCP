@@ -3371,7 +3371,7 @@ def main(argv: list[str] | None = None) -> int:
                         },
                         "serverInfo": {
                             "name": "zeroscript-pc",
-                            "title": "One Module Script PC Agent",
+                            "title": "OneModule MCP PC Agent",
                             "version": SERVER_VERSION,
                         },
                         "instructions": INSTRUCTIONS,

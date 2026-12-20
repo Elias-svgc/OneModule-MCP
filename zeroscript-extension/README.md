@@ -1,4 +1,4 @@
-# One Module Script — Browser Extension (v0.4.0)
+# OneModule MCP — Browser Extension (v0.4.0)
 
 Turn a normal AI chat (ChatGPT, DeepSeek, Google Gemini, Kimi, GLM, Qwen, Arena, Meta AI, **Claude**, **Grok**, **Mistral**, **AI Studio**) into an agent for your own computer, for free. Just describe what you want and the AI reads and writes files, searches folders and runs shell commands on your PC through a small local bridge. No API key and no coding required.
 
@@ -16,10 +16,10 @@ It's a Chrome/Edge browser extension plus a local bridge that runs the local MCP
 5. The extension is now active
 
 **Then set up the Bridge:**
-1. **Get One Module Script** from your repository or releases page.
+1. **Get OneModule MCP** from your repository or releases page.
 2. **Run the Bridge** - double-click `start.bat`; a small window opens and the PC agent starts automatically.
 3. **Go to https://chat.deepseek.com** (recommended), https://chatgpt.com, https://gemini.google.com, https://www.kimi.ai, https://chat.z.ai, https://chat.qwen.ai, https://arena.ai, or https://www.meta.ai, open a new chat (only works on these exact addresses; on Arena use Direct mode)
-4. Click **Start agent** in the One Module Script panel
+4. Click **Start agent** in the OneModule MCP panel
 5. Type what you want to do on your PC
 
 **Optional - use the PC agent from another MCP client:** Claude Desktop, OpenCode and Antigravity can launch `pc_agent_mcp.py` directly over stdio. See [MCP_CLIENTS.md](../MCP_CLIENTS.md) for the settings file of each client.

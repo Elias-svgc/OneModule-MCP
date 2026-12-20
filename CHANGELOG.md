@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **One Module Script** (formerly *ZeroScript Modify*) are documented in this file.
+All notable changes to **OneModule MCP** (formerly *One Module Script* / *ZeroScript Modify*) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) starting with `1.0.0-beta.1`.
@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`, `zeroscript-extension/STORE_JUSTIFICATION.md`, and Windows GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ### Changed
-- **Rebrand to One Module Script:** Updated visible branding across browser extension (`manifest.json` `version_name: "1.0.0-beta.1"`, `popup.html`, `core/config.js`, `core/main.js`), `start.bat`, `bridge.py`, `mod_loader.py`, `skill_loader.py`, engine bridges, and documentation while preserving full GPL-3.0 upstream attribution (`LICENSE`, `NOTICE.md`).
+- **Rebrand to OneModule MCP:** Updated visible branding across browser extension (`manifest.json` `version_name: "1.0.0-beta.1"`, `popup.html`, `core/config.js`, `core/main.js`), `start.bat`, `bridge.py`, `mod_loader.py`, `skill_loader.py`, engine bridges, and documentation while preserving full GPL-3.0 upstream attribution (`LICENSE`, `NOTICE.md`).
 - **Folder Rename Resilience:** `vigilante_cambios.py` (`ensure`) now repairs stale Windows Startup shortcuts automatically when the project directory is moved or renamed (including paths with spaces), and `bridge.py` wraps `.bat`/`.cmd`/`npx` via `cmd.exe /d /s /c` and cleanly closes child stdio pipes on `stop()`.
 
 ### Security

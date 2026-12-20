@@ -15,7 +15,7 @@ body:
     id: proposal
     attributes:
       label: Proposed Solution
-      description: Describe how this should work while keeping One Module Script local-first and user-approved.
+      description: Describe how this should work while keeping OneModule MCP local-first and user-approved.
     validations:
       required: true
   - type: dropdown

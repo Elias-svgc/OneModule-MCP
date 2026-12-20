@@ -1,4 +1,4 @@
-# robots.txt — One Module Script Documentation
+# robots.txt — OneModule MCP Documentation
 # Search & AI citation crawlers: explicitly allowed
 # AI training crawlers: disallowed (PERMITIR_BOTS_ENTRENAMIENTO_IA = false)
 
@@ -29,4 +29,4 @@ Disallow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://elias136189.github.io/One-Module-Script/sitemap-pages.xml
+Sitemap: https://elias136189.github.io/OneModule-MCP/sitemap-pages.xml

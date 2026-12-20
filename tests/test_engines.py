@@ -295,7 +295,7 @@ class EngineMCPTests(unittest.TestCase):
             "packages", "remotes", "repository", "title", "version", "websiteUrl",
         }
         self.assertTrue(set(server_json.keys()).issubset(allowed_keys))
-        self.assertEqual(server_json["name"], "io.github.Elias136189/one-module-script")
+        self.assertEqual(server_json["name"], "io.github.Elias136189/onemodule-mcp")
         self.assertLessEqual(len(server_json["description"]), 100)
         self.assertGreater(len(server_json["description"]), 10)
         self.assertEqual(server_json["version"], "1.0.0-beta.1")
@@ -304,7 +304,7 @@ class EngineMCPTests(unittest.TestCase):
         self.assertTrue((ROOT / "llms-install.md").is_file())
 
         # 2. Bilingual static docs, canonicals, hreflang & SoftwareApplication JSON-LD (no aggregateRating)
-        base_url = "https://elias136189.github.io/One-Module-Script/"
+        base_url = "https://elias136189.github.io/OneModule-MCP/"
         for lang, expected_url in (("en", f"{base_url}en/"), ("es", f"{base_url}es/")):
             html = (ROOT / "docs" / lang / "index.html").read_text(encoding="utf-8")
             self.assertIn(f'<link rel="canonical" href="{expected_url}">', html)
@@ -321,10 +321,10 @@ class EngineMCPTests(unittest.TestCase):
             self.assertIsNotNone(match, f"Missing JSON-LD in docs/{lang}/index.html")
             ld = json.loads(match.group(1))
             self.assertEqual(ld["@type"], "SoftwareApplication")
-            self.assertEqual(ld["name"], "One Module Script")
+            self.assertEqual(ld["name"], "OneModule MCP")
             self.assertEqual(ld["softwareVersion"], "v1.0.0-beta.1")
             self.assertEqual(ld["operatingSystem"], "Windows 10, Windows 11")
-            self.assertEqual(ld["codeRepository"], "https://github.com/Elias136189/One-Module-Script")
+            self.assertEqual(ld["codeRepository"], "https://github.com/Elias136189/OneModule-MCP")
             self.assertEqual(ld["offers"]["price"], "0")
             self.assertNotIn("aggregateRating", ld)
 
@@ -354,7 +354,7 @@ class EngineMCPTests(unittest.TestCase):
         self.assertIn(f"{base_url}privacy.html", xml_urls)
 
         llms_txt = (ROOT / "docs" / "llms.txt").read_text(encoding="utf-8")
-        self.assertTrue(llms_txt.startswith("# One Module Script"))
+        self.assertTrue(llms_txt.startswith("# OneModule MCP"))
         self.assertIn("\n> ", llms_txt)
         self.assertIn("\n## ", llms_txt)
 

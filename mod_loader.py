@@ -735,7 +735,7 @@ def format_approval_prompt(mod_id: str, folder: Path, digest: str,
     cwd_path = (spec.cwd if spec is not None and spec.cwd is not None else folder)
     if spec is not None and spec.source == "github-download":
         lines = [
-            f"One Module Script quiere descargar el mod '{mod_id}' desde GitHub.",
+            f"OneModule MCP quiere descargar el mod '{mod_id}' desde GitHub.",
             "",
             "Estado: Descarga pendiente desde GitHub",
             f"Origen: {origin}",
@@ -743,14 +743,14 @@ def format_approval_prompt(mod_id: str, folder: Path, digest: str,
             f"Comando: {_format_command_preview(spec)}",
             f"Huella solicitud: {digest[:16]}…",
             "",
-            "Tras descargar el repositorio, One Module Script detectara su servidor MCP "
+            "Tras descargar el repositorio, OneModule MCP detectara su servidor MCP "
             "y pedira una segunda aprobacion con la huella SHA-256 del codigo descargado.",
             "",
             "¿Aprobar la descarga desde GitHub?",
         ]
         return "\n".join(lines)
     lines = [
-        f"One Module Script quiere cargar el mod '{mod_id}'.",
+        f"OneModule MCP quiere cargar el mod '{mod_id}'.",
         "",
         state_line,
         f"Origen: {origin}",
@@ -798,9 +798,9 @@ def ask_mod_approval(mod_id: str, folder: Path, digest: str, *,
             previous_digest=previous_digest,
         )
         title = (
-            "One Module Script - Reaprobar mod modificado"
+            "OneModule MCP - Reaprobar mod modificado"
             if previous_digest
-            else "One Module Script - Aprobar mod"
+            else "OneModule MCP - Aprobar mod"
         )
         # Yes/No, aviso, No por defecto, siempre encima y en primer plano.
         flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000
@@ -852,12 +852,12 @@ def show_mod_errors(errors: list[str], show_dialog: Callable[[str, str], bool] |
     if extra:
         detail += f"\n- ... y {extra} error(es) mas; revisa logs\\bridge_debug.log"
     text = (
-        "One Module Script no cargo uno o mas mods porque estan dañados o mal configurados.\n\n"
+        "OneModule MCP no cargo uno o mas mods porque estan dañados o mal configurados.\n\n"
         f"{detail}\n\n"
         "Los demas mods y herramientas siguen funcionando. Corrige la carpeta del mod "
         "y pulsa Restart MCP para volver a escanearla."
     )
-    return (show_dialog or _show_windows_error)("One Module Script - Mod no cargado", text)
+    return (show_dialog or _show_windows_error)("OneModule MCP - Mod no cargado", text)
 
 
 def _default_mod_env(mod_id: str, package_hint: str = "") -> dict[str, str]:

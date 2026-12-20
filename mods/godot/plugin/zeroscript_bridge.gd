@@ -2,7 +2,7 @@
 extends EditorPlugin
 
 # SPDX-License-Identifier: GPL-3.0-or-later
-# One Module Script Live Bridge for Godot 4 (TCP JSON-line on 127.0.0.1:17622)
+# OneModule MCP Live Bridge for Godot 4 (TCP JSON-line on 127.0.0.1:17622)
 
 const HOST := "127.0.0.1"
 const PORT := 17622

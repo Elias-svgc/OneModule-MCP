@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Servidor MCP para controlar SculptGL en el navegador desde One Module Script.
+"""Servidor MCP para controlar SculptGL en el navegador desde OneModule MCP.
 
 Funciona con la biblioteca estandar de Python (sin dependencias externas).
 Expone un servidor HTTP local (127.0.0.1:17624) al que se conecta la
-extension One Module Script cuando hay una pestana de SculptGL abierta.
+extension OneModule MCP cuando hay una pestana de SculptGL abierta.
 """
 
 from __future__ import annotations
@@ -277,7 +277,7 @@ class SculptGLBridgeHub:
         if not self.is_tab_connected():
             raise ConnectionError(
                 f"No SculptGL browser tab is connected to http://{self.host}:{self.port}. "
-                "Open https://stephaneginier.com/sculptgl/ with the One Module Script extension reloaded."
+                "Open https://stephaneginier.com/sculptgl/ with the OneModule MCP extension reloaded."
             )
         cmd_id = f"{int(time.time() * 1000)}-{threading.get_ident()}"
         ev = threading.Event()
@@ -512,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
         HUB.start()
     server = SimpleMCPServer(
         server_name="sculptgl",
-        title="One Module Script SculptGL MCP",
+        title="OneModule MCP SculptGL MCP",
         version=SERVER_VERSION,
         instructions=(
             "Control SculptGL in the browser via simulated pointer strokes, camera orbit/zoom, "

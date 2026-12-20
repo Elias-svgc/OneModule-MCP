@@ -291,14 +291,14 @@ def format_skill_approval_prompt(
     """Construye el texto de autorizacion en Windows para descargar o activar un skill."""
     if download_url:
         lines = [
-            f"One Module Script quiere descargar el skill '{skill_id}' desde GitHub.",
+            f"OneModule MCP quiere descargar el skill '{skill_id}' desde GitHub.",
             "",
             "Estado: Descarga pendiente desde GitHub",
             f"URL: {download_url}",
             f"Destino: {target_path}",
             f"Huella solicitud: {digest[:16]}…",
             "",
-            "Tras descargar el repositorio, One Module Script pedira una segunda aprobacion "
+            "Tras descargar el repositorio, OneModule MCP pedira una segunda aprobacion "
             "con la huella SHA-256 del contenido del skill antes de exponerlo a las IAs.",
             "",
             "¿Aprobar la descarga desde GitHub?",
@@ -318,7 +318,7 @@ def format_skill_approval_prompt(
     }
     origin = origin_map.get(spec.source if spec else "", "carpeta skills/")
     lines = [
-        f"One Module Script quiere habilitar el skill '{skill_id}' para las IAs.",
+        f"OneModule MCP quiere habilitar el skill '{skill_id}' para las IAs.",
         "",
         state_line,
         f"Origen: {origin}",
@@ -382,11 +382,11 @@ def ask_skill_approval(
             download_url=download_url,
         )
         if download_url:
-            title = "One Module Script - Descargar skill desde GitHub"
+            title = "OneModule MCP - Descargar skill desde GitHub"
         elif previous_digest:
-            title = "One Module Script - Reaprobar skill modificado"
+            title = "OneModule MCP - Reaprobar skill modificado"
         else:
-            title = "One Module Script - Aprobar skill"
+            title = "OneModule MCP - Aprobar skill"
         flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000
         return ask(None, text, title, flags, 0, 60_000) == 6
     except Exception:
@@ -415,11 +415,11 @@ def show_skill_errors(
     if extra:
         detail += f"\n- ... y {extra} error(es) mas"
     text = (
-        "One Module Script no cargo uno o mas skills porque estan dañados o mal configurados.\n\n"
+        "OneModule MCP no cargo uno o mas skills porque estan dañados o mal configurados.\n\n"
         f"{detail}\n\n"
         "Los demas skills y herramientas siguen funcionando."
     )
-    return (show_dialog or _show_windows_error)("One Module Script - Skill no cargado", text)
+    return (show_dialog or _show_windows_error)("OneModule MCP - Skill no cargado", text)
 
 
 def _find_skill_entry_in_dir(

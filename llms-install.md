@@ -1,6 +1,6 @@
-# One Module Script — LLM & Automated MCP Installation Guide (`llms-install.md`)
+# OneModule MCP — LLM & Automated MCP Installation Guide (`llms-install.md`)
 
-This document provides deterministic, non-interactive instructions for AI coding assistants (Cline, Claude Code, OpenCode, Antigravity, Cursor, Windsurf) and developers to install, verify, and register **One Module Script** (`io.github.Elias136189/one-module-script`) as a local `stdio` Model Context Protocol (MCP) server on Windows 10 or Windows 11.
+This document provides deterministic, non-interactive instructions for AI coding assistants (Cline, Claude Code, OpenCode, Antigravity, Cursor, Windsurf) and developers to install, verify, and register **OneModule MCP** (`io.github.Elias136189/onemodule-mcp`) as a local `stdio` Model Context Protocol (MCP) server on Windows 10 or Windows 11.
 
 ## 1. Prerequisites
 
@@ -10,11 +10,11 @@ This document provides deterministic, non-interactive instructions for AI coding
 
 ## 2. Clone and Verify the Server
 
-Choose a clean installation directory (for example `C:\Tools\One-Module-Script`) and clone the repository:
+Choose a clean installation directory (for example `C:\Tools\OneModule-MCP`) and clone the repository:
 
 ```powershell
-git clone https://github.com/Elias136189/One-Module-Script.git "C:\Tools\One-Module-Script"
-Set-Location "C:\Tools\One-Module-Script"
+git clone https://github.com/Elias136189/OneModule-MCP.git "C:\Tools\OneModule-MCP"
+Set-Location "C:\Tools\OneModule-MCP"
 ```
 
 If Python 3.9+ is not already installed on the machine, bootstrap the portable Python 3.12 runtime first:
@@ -58,9 +58,9 @@ Merge the generated block into the target client's MCP settings file without del
 {
   "mcpServers": {
     "zeroscript-pc": {
-      "command": "C:\\Tools\\One-Module-Script\\runtime\\python\\python.exe",
+      "command": "C:\\Tools\\OneModule-MCP\\runtime\\python\\python.exe",
       "args": [
-        "C:\\Tools\\One-Module-Script\\pc_agent_mcp.py"
+        "C:\\Tools\\OneModule-MCP\\pc_agent_mcp.py"
       ],
       "env": {
         "ZS_PC_AGENT_NAME": "claude",
@@ -78,7 +78,7 @@ Merge the generated block into the target client's MCP settings file without del
 
 ## 4. Security Defaults & Environment Overrides
 
-By default (`pc_agent_config.example.json`), One Module Script enforces conservative local boundaries:
+By default (`pc_agent_config.example.json`), OneModule MCP enforces conservative local boundaries:
 
 - `allow_shell: false` — `pc_shell` is disabled unless explicitly enabled by the user. Even when enabled, `pc_shell` blocks opening external `http://`, `https://`, or custom URI schemes via `Start-Process`, `cmd /c start`, `explorer`, or `rundll32`.
 - `allow_outside_workspace: false` — File reads, writes, edits, globs, and greps stay confined to `workspace`.
@@ -89,7 +89,7 @@ By default (`pc_agent_config.example.json`), One Module Script enforces conserva
 
 - **Browser Extension + WebSocket Bridge (12 web AI chats):**
   1. Run `start.bat` to launch `bridge.py` on `ws://127.0.0.1:17613`.
-  2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select `C:\Tools\One-Module-Script\zeroscript-extension`.
+  2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select `C:\Tools\OneModule-MCP\zeroscript-extension`.
 - **Install External MCP Mods or `SKILL.md` Skills from GitHub:**
   ```bat
   pc_agent_mcp.cmd --help

@@ -1149,7 +1149,7 @@ def _create_startup_shortcut(lnk: Path, pyw: str, script: str) -> bool:
         "$sc.Arguments = $env:ZS_LNK_ARGS; "
         "$sc.WorkingDirectory = $env:ZS_LNK_WORKDIR; "
         "$sc.WindowStyle = 7; "
-        "$sc.Description = 'One Module Script Vigilante de Cambios'; "
+        "$sc.Description = 'OneModule MCP Vigilante de Cambios'; "
         "$sc.Save()"
     )
     env = os.environ.copy()

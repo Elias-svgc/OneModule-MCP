@@ -4,7 +4,7 @@
 """Base compartida para servidores MCP de motores (Unity, Blender, Godot).
 
 Solo usa biblioteca estandar de Python 3.9+ para funcionar sin instalar nada
-con el Python embebido de One Module Script (runtime/python/).
+con el Python embebido de OneModule MCP (runtime/python/).
 """
 
 from __future__ import annotations

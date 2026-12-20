@@ -1,4 +1,4 @@
-# Skills de One Module Script
+# Skills de OneModule MCP
 
 Carpeta para instalar y organizar **Skills** (instrucciones especializadas, plantillas y recursos reutilizables) que todas las IAs conectadas —tanto chats web mediante la extensión como clientes MCP de escritorio— pueden consultar con las herramientas `skill_list` y `skill_read`.
 

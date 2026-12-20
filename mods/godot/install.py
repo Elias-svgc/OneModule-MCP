@@ -23,7 +23,7 @@ def install_plugin(project_dir: Path) -> Path:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Instala el plugin del mod Godot de One Module Script.")
+    parser = argparse.ArgumentParser(description="Instala el plugin del mod Godot de OneModule MCP.")
     parser.add_argument("project_dir", help="Raiz del proyecto Godot (contiene project.godot)")
     args = parser.parse_args()
     target = install_plugin(Path(args.project_dir))
