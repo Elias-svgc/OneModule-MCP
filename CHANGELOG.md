@@ -1,54 +1,39 @@
 # Changelog
 
-All notable changes to ZeroScript Modify are documented here.
+All notable changes to **One Module Script** (formerly *ZeroScript Modify*) are documented in this file.
 
-## [Sin publicar] - 2026-12-14
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) starting with `1.0.0-beta.1`.
 
-### Added — soporte de Roblox Studio (servidor `roblox` como addon)
-- `bridge.py`: completa `studio_id` y `datamodel_type`, recuerda el Studio elegido por pestaña y convierte `isError` de StudioMCP en error.
-- Extensión: bloques `###LUA###` (`:Server` / `:Client`), guía de Roblox dentro de `list_commands {"server":"roblox"}`, aviso de Studio desconectado y ocultado de los bloques en todos los proveedores.
-- `tests/test_roblox.py` y casos nuevos en `test-parser.js`.
-- Agente de PC: `pc_screenshot` (Windows, sin librerias extra). Pide permiso con una ventana en cada captura; desactivable con `allow_screenshot` y apagada en los perfiles restringidos.
-- No se portó la limpieza de procesos `StudioMCP.exe` del original: mataría el proxy de otros clientes MCP.
+## [Unreleased]
 
-### Added — consulta acotada de programas abiertos en Windows
-- `pc_processes` localiza programas ya abiertos por proceso o título de ventana. `pc_target_add` fija los programas que una IA puede consultar, admite varios objetivos por tarea (cinco por defecto), y `pc_target_remove` / `pc_target_clear` los liberan cuando el usuario lo indica.
-- `pc_window_capture` devuelve una imagen de una única ventana fijada y `pc_window_text` usa el OCR integrado de Windows. Ambas operaciones piden autorización de escritorio en cada intento, no hacen clics ni envían teclas, y no restauran ventanas minimizadas.
-- Los procesos protegidos configurables (gestores de contraseñas y monederos) nunca se enumeran ni se capturan. `allow_window_capture` permite apagar toda la función; los perfiles restringidos la mantienen desactivada.
-- Nueva biblioteca `window_tools.py` y pruebas unitarias para búsqueda, múltiples objetivos, liberación, OCR, autorización y prevención de capturas de ventanas protegidas o cubiertas.
+## [1.0.0-beta.1] - 2026-12-20
 
-### Changed — Roblox, Godot y Unity como mods
-- Nuevo cargador `mod_loader.py`: el bridge escanea `mods/*/mod.json` al arrancar y al pulsar Restart MCP. Un manifiesto inválido, un archivo faltante o un servidor Python que no compila se registra y se omite sin afectar otros MCP.
-- Un mod habilitado requiere aprobación de Windows para la huella completa de su carpeta. La aprobación local se invalida ante cualquier cambio y se guarda en `mods/.approved.json`, fuera de Git.
-- Cuando un mod está dañado (manifiesto, archivos o sintaxis), el bridge agrupa los motivos en una alerta nativa de Windows; rechazar una aprobación no genera alerta y los demás mods siguen activos.
-- Roblox se mueve a `mods/roblox/`; Godot y Unity, con sus plugins e instaladores, a `mods/godot/` y `mods/unity/`. Roblox conserva su estado activo; Godot y Unity están desactivados por defecto para no iniciar conexiones que antes no figuraban en `config.json`.
-- `mcp_base.py` pasa a la raíz como código común. `engines/setup_engines.py` queda limitado a Blender, y Blender/SculptGL importan la nueva ubicación.
+### Added
+- **External MCP Mods & GitHub Installer (`mod_loader.py`, `bridge.py`, `mods/README.md`):**
+  - Autodetection for npm workspaces monorepos (e.g. `Chrrxs/robloxstudio-mcp`), TypeScript MCP repos with post-approval `npm install && npm run build` bootstrap (e.g. `Coding-Solo/godot-mcp` + automatic `ZS_GODOT_EXE` → `GODOT_PATH`), and Python `Server/pyproject.toml` MCP servers (e.g. `CoplayDev/unity-mcp` with automatic `--transport stdio`, local `.venv`, or `uv run`).
+  - Direct GitHub installation via `"github"` in `mod.json` (two-stage Windows approval: download approval + SHA-256 code approval) and CLI `python mod_loader.py install <github-url>` / `list` (with pure-HTTPS zipball fallback when `git` is absent).
+- **Agent Skills Loader & GitHub Installer (`skill_loader.py`, `skills/README.md`, `pc_agent_mcp.py`):**
+  - Support for `skills/<name>.md`, `skills/<name>/SKILL.md` (with `scripts/`, `references/`, and `assets/` standard folders), and `skills/<name>/skill.json` manifests, protected by SHA-256 Windows approval (`skills/.approved.json`).
+  - Direct GitHub installation for single-skill repos, monorepo subfolders (`/tree/<ref>/<subpath>`), and multi-skill collections (`--skill <name>`), exposed to all connected web and desktop AIs via read-only `skill_list` and `skill_read` MCP tools.
+- **Roblox Studio, Blender, SculptGL & Guarded Window Tools:**
+  - Restored Roblox Studio (`mods/roblox/`) with automatic `studio_id` / `datamodel_type` filling and `###LUA###` blocks.
+  - Added `engines/blender_mcp.py` (`127.0.0.1:17621`), `engines/sculptgl_mcp.py` (`127.0.0.1:17624`), `pc_read_image`, `pc_screenshot`, and guarded open-window inspection (`window_tools.py`: `pc_processes`, `pc_target_*`, `pc_window_capture`, `pc_window_text` with per-capture Windows consent and password-manager/wallet exclusion).
+  - Added 1-click session handoff (*Continuar en otro chat* / `buildHandoffPrompt` in `core/config.js` and `core/main.js`) for seamless AI/account switching.
+- **Official MCP Registry & Protocol Compliance (`pc_agent_mcp.py`, `mcp_base.py`):**
+  - Added `resources/list`, `resources/templates/list`, and `prompts/list` empty-list responses across all stdio MCP servers, plus automatic `title` and `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) in `mcp_base.py`.
+- **Monolingual Documentation, Community Standards & CI:**
+  - Split bilingual documentation into dedicated English (`README.md`) and Spanish (`README.es.md`) files.
+  - Added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`, `zeroscript-extension/STORE_JUSTIFICATION.md`, and Windows GitHub Actions CI (`.github/workflows/ci.yml`).
 
-### Changed — permisos fuera de la carpeta
-- `pc_agent_mcp.py`: `pc_shell` detecta más formas de salir de la carpeta designada (rutas en argumentos, variables de entorno y rutas construidas al vuelo) y pide permiso. Pruebas en `tests/test_outside_prompt.py`.
+### Changed
+- **Rebrand to One Module Script:** Updated visible branding across browser extension (`manifest.json` `version_name: "1.0.0-beta.1"`, `popup.html`, `core/config.js`, `core/main.js`), `start.bat`, `bridge.py`, `mod_loader.py`, `skill_loader.py`, engine bridges, and documentation while preserving full GPL-3.0 upstream attribution (`LICENSE`, `NOTICE.md`).
+- **Folder Rename Resilience:** `vigilante_cambios.py` (`ensure`) now repairs stale Windows Startup shortcuts automatically when the project directory is moved or renamed (including paths with spaces), and `bridge.py` wraps `.bat`/`.cmd`/`npx` via `cmd.exe /d /s /c` and cleanly closes child stdio pipes on `stop()`.
 
-## [0.3.0-beta] - 2026-11-23
-
-### Added — coordinación horizontal, aislamiento web y paso a Beta
-- **Suite de pruebas Python (`tests/test_zeroscript.py`).** Cobertura con `unittest` (biblioteca estándar) para buzón, concurrencia optimista, `ESTADO_TAREA.md`, identidad fija, detección de ciclos en `max_hops`, `.wake_lock`, comodines en `despertar.py`, filtro `.zs.lock` en `vigilante_cambios.py`, desambiguación por pestaña en `bridge.py` y extracción `--agent` en `chat-local/server.py`. Documentación principal en `README.md`.
-- **Controles mecánicos de coordinación horizontal (`pc_agent_mcp.py`, `despertar.py`, `mailbox_store.py`, `config.js`):**
-  - **Anti-evasión de `max_hops` con detección de ciclos dirigida:** `tool_msg_send()` encadena `reply_to` y suma `hops` tanto en pares (`A ↔ B`) como en ciclos dirigidos de 3+ IAs (`A → B → C → A`), sin bloquear tareas nuevas dirigidas a terceros sin ciclo ni despertares legítimos con `@despertar`.
-  - **Concurrencia optimista y lock por archivo:** `pc_read` guarda huella SHA-256 (`[rev: ...]`); `pc_write` y `pc_edit` ejecutan bajo lock inter-proceso `.zs.lock` (ignorado por `vigilante_cambios.py`) y rechazan escrituras si el archivo cambió en disco tras la lectura o por otro agente MCP.
-  - **Estado vivo de tarea (`ESTADO_TAREA.md`):** `pc_system_info` adjunta automáticamente `ESTADO_TAREA.md` (últimas 48h) junto al resumen de diffs y acciones MCP.
-  - **Protocolo horizontal anti-eco** en `INSTRUCTIONS` y `zeroscript-extension/core/config.js` (asuntos `[PROPUESTA]`/`[AUDITORIA]`/`[EJECUCION]`/`[BLOQUEO]`, verificación previa con `pc_read`/`pc_grep` y cero respuestas de cortesía).
-  - **Identidad fija por proceso (`_resolve_alias`)** y **bloqueo temporal `.wake_lock_<destino>.lock`** en `despertar.py` (`method="window"`), validado por `message_id` en `msg_reply`.
-- **Nombres reales de IAs web y aislamiento por pestaña (`zeroscript-extension/`, `bridge.py`, `pc_agent_mcp.py`, `chat-local/`):**
-  - `getPageAgentName()` toma el modelo/nombre visible en la página web activa y lanza un `pc_agent_mcp.py --agent <Nombre> --alias <proveedor>` por pestaña (con sufijo `-2`, `-3` si hay pestañas repetidas).
-  - `chat-local` detecta `--agent`, reduce `SCAN_EVERY_S` a 15s validando salida de PowerShell, conserva el último estado válido si falla un escaneo y muestra pestañas/colores propios para cada IA web.
-- **Caja negra 48h, diálogo fuera de workspace y ciclo de vida CMD (`vigilante_cambios.py`, `start.bat`, `bridge.py`):**
-  - Diffs compactos con atribución `mcp:<agente>` y bitácora MCP 48h integrados en `pc_system_info`.
-  - Diálogo nativo de confirmación de un solo uso fuera del workspace (`prompt_outside_workspace`).
-  - Ventana en primer plano en `start.bat` con Job Object en `bridge.py` para cierre limpio conjunto y limpieza de flags obsoletos (`/consola`, `/nopause`), más comodines de IAs web en `despertar_config.example.json`.
-
-### Security & Cleanup
-- Eliminado `new Function()` en `zeroscript-extension/test-parser.js` y `test-chatgpt.js` (reemplazado por `module.exports` / `require` en `parser.js` y `chatgpt.js`).
-- Eliminado el acceso directo residual en `zeroscript-extension/providers/` y normalizados finales de línea CRLF en `chat-local/` y scripts `.py`.
-- Rebranding de la extensión a `ZeroScriptModify v0.2.0` y tareas `asyncio` supervisadas en `bridge.py`.
+### Security
+- **SculptGL Loopback Hardening (`engines/sculptgl_mcp.py`):** Removed wildcard `Access-Control-Allow-Origin: *` and enforced strict `Host` (`127.0.0.1` / `localhost`) and extension/local `Origin` validation with `16 MiB` request body caps.
+- **Shell URL-Launch Blocking (`pc_agent_mcp.py`):** `pc_shell` now blocks commands attempting to open external URLs or custom URI protocol handlers via `cmd.exe /c start`, PowerShell `Start-Process`, `explorer`, `rundll32 url.dll,FileProtocolHandler`, `xdg-open`, or `open`, in addition to expanded outside-workspace token detection.
+- **Manifest V3 Tightening (`zeroscript-extension/manifest.json`):** Removed unused `https://deepseek.com/*`, narrowed SculptGL host permission to `https://stephaneginier.com/sculptgl/*` (`24` explicit hosts, zero `<all_urls>`), and added explicit `extension_pages` CSP (`script-src 'self'; object-src 'none';`).
 
 ## [0.4.0] - 2026-12-05
 
@@ -74,7 +59,30 @@ All notable changes to ZeroScript Modify are documented here.
 - All tests pass: test-parser.js (29 PASS), test-chatgpt.js (8 PASS), Python suite (9 OK), pc_agent_mcp.py --check (2.3.0).
 - comprobar_proyecto.py OK (host_permissions 24 accepted).
 
-## [Unreleased]
+## [0.3.0-beta] - 2026-11-23
+
+### Added — coordinación horizontal, aislamiento web y paso a Beta
+- **Suite de pruebas Python (`tests/test_zeroscript.py`).** Cobertura con `unittest` (biblioteca estándar) para buzón, concurrencia optimista, `ESTADO_TAREA.md`, identidad fija, detección de ciclos en `max_hops`, `.wake_lock`, comodines en `despertar.py`, filtro `.zs.lock` en `vigilante_cambios.py`, desambiguación por pestaña en `bridge.py` y extracción `--agent` en `chat-local/server.py`. Documentación principal en `README.md`.
+- **Controles mecánicos de coordinación horizontal (`pc_agent_mcp.py`, `despertar.py`, `mailbox_store.py`, `config.js`):**
+  - **Anti-evasión de `max_hops` con detección de ciclos dirigida:** `tool_msg_send()` encadena `reply_to` y suma `hops` tanto en pares (`A ↔ B`) como en ciclos dirigidos de 3+ IAs (`A → B → C → A`), sin bloquear tareas nuevas dirigidas a terceros sin ciclo ni despertares legítimos con `@despertar`.
+  - **Concurrencia optimista y lock por archivo:** `pc_read` guarda huella SHA-256 (`[rev: ...]`); `pc_write` y `pc_edit` ejecutan bajo lock inter-proceso `.zs.lock` (ignorado por `vigilante_cambios.py`) y rechazan escrituras si el archivo cambió en disco tras la lectura o por otro agente MCP.
+  - **Estado vivo de tarea (`ESTADO_TAREA.md`):** `pc_system_info` adjunta automáticamente `ESTADO_TAREA.md` (últimas 48h) junto al resumen de diffs y acciones MCP.
+  - **Protocolo horizontal anti-eco** en `INSTRUCTIONS` y `zeroscript-extension/core/config.js` (asuntos `[PROPUESTA]`/`[AUDITORIA]`/`[EJECUCION]`/`[BLOQUEO]`, verificación previa con `pc_read`/`pc_grep` y cero respuestas de cortesía).
+  - **Identidad fija por proceso (`_resolve_alias`)** y **bloqueo temporal `.wake_lock_<destino>.lock`** en `despertar.py` (`method="window"`), validado por `message_id` en `msg_reply`.
+- **Nombres reales de IAs web y aislamiento por pestaña (`zeroscript-extension/`, `bridge.py`, `pc_agent_mcp.py`, `chat-local/`):**
+  - `getPageAgentName()` toma el modelo/nombre visible en la página web activa y lanza un `pc_agent_mcp.py --agent <Nombre> --alias <proveedor>` por pestaña (con sufijo `-2`, `-3` si hay pestañas repetidas).
+  - `chat-local` detecta `--agent`, reduce `SCAN_EVERY_S` a 15s validando salida de PowerShell, conserva el último estado válido si falla un escaneo y muestra pestañas/colores propios para cada IA web.
+- **Caja negra 48h, diálogo fuera de workspace y ciclo de vida CMD (`vigilante_cambios.py`, `start.bat`, `bridge.py`):**
+  - Diffs compactos con atribución `mcp:<agente>` y bitácora MCP 48h integrados en `pc_system_info`.
+  - Diálogo nativo de confirmación de un solo uso fuera del workspace (`prompt_outside_workspace`).
+  - Ventana en primer plano en `start.bat` con Job Object en `bridge.py` para cierre limpio conjunto y limpieza de flags obsoletos (`/consola`, `/nopause`), más comodines de IAs web en `despertar_config.example.json`.
+
+### Security & Cleanup
+- Eliminado `new Function()` en `zeroscript-extension/test-parser.js` y `test-chatgpt.js` (reemplazado por `module.exports` / `require` en `parser.js` y `chatgpt.js`).
+- Eliminado el acceso directo residual en `zeroscript-extension/providers/` y normalizados finales de línea CRLF en `chat-local/` y scripts `.py`.
+- Rebranding de la extensión a `ZeroScriptModify v0.2.0` y tareas `asyncio` supervisadas en `bridge.py`.
+
+## [0.2.0-alpha] - 2026-11-21
 
 ### Added — portabilidad, solo lectura y arranque embebido (19–21 nov 2026)
 - **Python embebido portable (`runtime\python\`).** Nuevos scripts

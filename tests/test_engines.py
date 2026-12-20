@@ -262,6 +262,107 @@ class EngineMCPTests(unittest.TestCase):
         finally:
             hub.stop()
 
+    def test_mcp_registry_empty_resources_prompts_and_tool_annotations(self):
+        for script_path in (ENGINES_DIR / "blender_mcp.py", ROOT / "pc_agent_mcp.py"):
+            responses = _mcp_roundtrip(
+                script_path,
+                [
+                    {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+                    {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+                    {"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {}},
+                    {"jsonrpc": "2.0", "id": 4, "method": "resources/templates/list", "params": {}},
+                    {"jsonrpc": "2.0", "id": 5, "method": "prompts/list", "params": {}},
+                ],
+            )
+            by_id = {r["id"]: r for r in responses}
+            self.assertEqual(by_id[3]["result"]["resources"], [])
+            self.assertEqual(by_id[4]["result"]["resourceTemplates"], [])
+            self.assertEqual(by_id[5]["result"]["prompts"], [])
+            for tool in by_id[2]["result"]["tools"]:
+                self.assertIn("title", tool, f"Missing title on {tool.get('name')} in {script_path.name}")
+                ann = tool.get("annotations") or {}
+                for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+                    self.assertIn(hint, ann, f"Missing {hint} on {tool.get('name')} in {script_path.name}")
+
+    def test_fase2_registry_docs_seo_and_release_workflow(self):
+        import re
+        import xml.etree.ElementTree as ET
+
+        # 1. Official MCP Registry server.json invariants
+        server_json = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+        allowed_keys = {
+            "$schema", "_meta", "description", "icons", "name",
+            "packages", "remotes", "repository", "title", "version", "websiteUrl",
+        }
+        self.assertTrue(set(server_json.keys()).issubset(allowed_keys))
+        self.assertEqual(server_json["name"], "io.github.Elias136189/one-module-script")
+        self.assertLessEqual(len(server_json["description"]), 100)
+        self.assertGreater(len(server_json["description"]), 10)
+        self.assertEqual(server_json["version"], "1.0.0-beta.1")
+        self.assertFalse(server_json["version"].startswith(("v", "^")))
+        self.assertEqual(server_json["repository"]["source"], "github")
+        self.assertTrue((ROOT / "llms-install.md").is_file())
+
+        # 2. Bilingual static docs, canonicals, hreflang & SoftwareApplication JSON-LD (no aggregateRating)
+        base_url = "https://elias136189.github.io/One-Module-Script/"
+        for lang, expected_url in (("en", f"{base_url}en/"), ("es", f"{base_url}es/")):
+            html = (ROOT / "docs" / lang / "index.html").read_text(encoding="utf-8")
+            self.assertIn(f'<link rel="canonical" href="{expected_url}">', html)
+            self.assertIn(f'<link rel="alternate" hreflang="en" href="{base_url}en/">', html)
+            self.assertIn(f'<link rel="alternate" hreflang="es" href="{base_url}es/">', html)
+            self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{base_url}">', html)
+            self.assertNotIn("aggregateRating", html)
+
+            match = re.search(
+                r'<script\s+type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+                html,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(match, f"Missing JSON-LD in docs/{lang}/index.html")
+            ld = json.loads(match.group(1))
+            self.assertEqual(ld["@type"], "SoftwareApplication")
+            self.assertEqual(ld["name"], "One Module Script")
+            self.assertEqual(ld["softwareVersion"], "v1.0.0-beta.1")
+            self.assertEqual(ld["operatingSystem"], "Windows 10, Windows 11")
+            self.assertEqual(ld["codeRepository"], "https://github.com/Elias136189/One-Module-Script")
+            self.assertEqual(ld["offers"]["price"], "0")
+            self.assertNotIn("aggregateRating", ld)
+
+        privacy_html = (ROOT / "docs" / "privacy.html").read_text(encoding="utf-8")
+        self.assertIn(f'<link rel="canonical" href="{base_url}privacy.html">', privacy_html)
+
+        # 3. robots.txt search vs training bot rules
+        robots = (ROOT / "docs" / "robots.txt").read_text(encoding="utf-8")
+        for search_bot in ("Googlebot", "Bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot"):
+            self.assertRegex(robots, rf"User-agent:\s*{re.escape(search_bot)}\r?\nAllow:\s*/")
+        for train_bot in ("GPTBot", "ClaudeBot", "Google-Extended"):
+            self.assertRegex(robots, rf"User-agent:\s*{re.escape(train_bot)}\r?\nDisallow:\s*/")
+        self.assertIn(f"Sitemap: {base_url}sitemap-pages.xml", robots)
+
+        # 4. Sitemaps & llms.txt
+        xml_root = ET.fromstring((ROOT / "docs" / "sitemap-pages.xml").read_text(encoding="utf-8"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        xml_urls = [loc.text for loc in xml_root.findall("sm:url/sm:loc", ns)]
+        txt_urls = [
+            line.strip()
+            for line in (ROOT / "docs" / "sitemap.txt").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(xml_urls, txt_urls)
+        self.assertIn(f"{base_url}en/", xml_urls)
+        self.assertIn(f"{base_url}es/", xml_urls)
+        self.assertIn(f"{base_url}privacy.html", xml_urls)
+
+        llms_txt = (ROOT / "docs" / "llms.txt").read_text(encoding="utf-8")
+        self.assertTrue(llms_txt.startswith("# One Module Script"))
+        self.assertIn("\n> ", llms_txt)
+        self.assertIn("\n## ", llms_txt)
+
+        # 5. Release workflow Sigstore attestation & SHA-256 packaging
+        release_yml = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        for needle in ("actions/attest@v4", "id-token: write", "contents: write", "attestations: write", ".sha256"):
+            self.assertIn(needle, release_yml)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a reproducible bug in the Windows bridge, MCP tools, mods/skills loader, or browser extension.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! **Never paste private tokens, personal paths, or security exploits here**—for security vulnerabilities, follow `SECURITY.md`.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Browser Extension (Chrome / Edge)
+        - Local Bridge (bridge.py / start.bat)
+        - PC Agent MCP (pc_agent_mcp.py / window_tools.py)
+        - Mods Loader (mod_loader.py / mods/*)
+        - Skills Loader (skill_loader.py / skills/*)
+        - Engines (Blender / SculptGL)
+        - Multi-AI Mailbox / Wake (despertar.py / chat-local)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (Windows, Browser, AI Chat / Desktop Client, Commit or Version)
+      placeholder: "Windows 11 24H2, Edge 131, Claude web / Claude Desktop, v1.0.0-beta.1"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Run `start.bat`
+        2. Open ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Include any sanitized error message from `logs/bridge_debug.log` or the browser console.
+    validations:
+      required: true

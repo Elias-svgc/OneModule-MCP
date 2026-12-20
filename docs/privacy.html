@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — One Module Script Browser Extension &amp; Local MCP Bridge</title>
+  <meta name="description" content="Privacy Policy for the One Module Script Chrome and Edge Manifest V3 browser extension and Windows local MCP bridge.">
+  <link rel="canonical" href="https://elias136189.github.io/One-Module-Script/privacy.html">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <a class="brand" href="./">One Module Script <span class="badge">Privacy Policy</span></a>
+      <nav class="navlinks" aria-label="Navigation">
+        <a href="en/" hreflang="en">English</a>
+        <span>·</span>
+        <a href="es/" hreflang="es">Español</a>
+        <span>·</span>
+        <a href="https://github.com/Elias136189/One-Module-Script">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1>Privacy Policy — One Module Script</h1>
+      <p><strong>Effective date:</strong> December 20, 2026 · <strong>Applies to:</strong> One Module Script Manifest V3 browser extension (<code>zeroscript-extension/</code>) and local Windows MCP bridge.</p>
+
+      <p class="lead">
+        <strong>Short summary:</strong> One Module Script operates <strong>zero developer servers, zero analytics, and zero telemetry</strong>. The extension developer does not collect, store, sell, or transmit any personal data, browsing history, prompts, files, or credentials.
+      </p>
+
+      <h2>1. Data Collection by the Developer</h2>
+      <p>
+        We collect <strong>no data whatsoever</strong>. Neither the browser extension nor the local Python scripts transmit telemetry, crash reports, usage metrics, or identifiers to the project maintainer or to any third-party analytics service.
+      </p>
+
+      <h2>2. How Data Flows on Your Computer</h2>
+      <ul>
+        <li><strong>Local Loopback Only (<code>127.0.0.1</code>):</strong> When running, the extension's background service worker connects exclusively to your own computer at <code>ws://127.0.0.1:17613</code> (main MCP bridge) and, when SculptGL is open, <code>http://127.0.0.1:17624</code>. Both local servers reject cross-origin requests from arbitrary web pages.</li>
+        <li><strong>User-Initiated AI Chat Sessions:</strong> Nothing runs on a supported AI chat page until you explicitly click <strong>Start agent</strong> in that tab. When you authorize a local tool call (such as reading a project file, listing a directory, or capturing a window you approved in Windows), the resulting tool output is inserted into the AI chat tab you chose so the model can answer your request.</li>
+        <li><strong>Third-Party AI Providers:</strong> Any text or image inserted into an AI chat tab (e.g., ChatGPT, Claude, Gemini, DeepSeek, Grok, Mistral, Kimi, Qwen, GLM, Meta AI, or Arena) is governed by that AI provider's own Terms of Service and Privacy Policy.</li>
+      </ul>
+
+      <h2>3. Browser Permissions Explained (<code>manifest.json</code>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Permission</th>
+              <th>Exact Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>storage</code></td>
+              <td>Stores your local preferences inside <code>chrome.storage.local</code> (confirmation toggles, custom prompt notes, UI state, and optional localhost HMAC token <code>zsBridgeToken</code>). Never leaves your browser.</td>
+            </tr>
+            <tr>
+              <td>Supported AI Chat Hosts (<code>21</code> explicit HTTPS domains)</td>
+              <td>Renders the One Module Script control bar on supported AI chat sites, parses fenced JSON / <code>###LUA###</code> tool blocks in assistant replies during an active session, and delivers your approved local tool results. No <code>&lt;all_urls&gt;</code> permission is requested.</td>
+            </tr>
+            <tr>
+              <td><code>https://stephaneginier.com/sculptgl/*</code></td>
+              <td>Allows user-initiated SculptGL MCP commands and viewport PNG captures when SculptGL is open in a browser tab.</td>
+            </tr>
+            <tr>
+              <td><code>ws://127.0.0.1/*</code> &amp; <code>http://127.0.0.1/*</code></td>
+              <td>Connects the MV3 background service worker to the local bridge running on your own PC.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>4. Local Safety Guards</h2>
+      <ul>
+        <li>Write, edit, and shell actions require confirmation by default, and any path outside your configured workspace triggers a native Windows permission prompt.</li>
+        <li>Screen captures and open-window inspection (<code>pc_screenshot</code>, <code>pc_window_capture</code>, <code>pc_window_text</code>) display a native Windows Yes/No confirmation on <strong>every single attempt</strong> and automatically exclude password managers and cryptocurrency wallets.</li>
+        <li>No remote code, <code>eval()</code>, or <code>new Function()</code> is used anywhere in the extension (enforced by <code>script-src 'self'; object-src 'none';</code>).</li>
+      </ul>
+
+      <h2>5. Open-Source Verification &amp; Contact</h2>
+      <p>
+        100% of the source code is auditable under the <strong>GNU GPL-3.0</strong> license at
+        <a href="https://github.com/Elias136189/One-Module-Script">https://github.com/Elias136189/One-Module-Script</a>.
+        For security inquiries, see <a href="https://github.com/Elias136189/One-Module-Script/blob/main/SECURITY.md">SECURITY.md</a>.
+      </p>
+    </main>
+
+    <footer>
+      <p>
+        <a href="en/">English Documentation</a> · <a href="es/">Documentación en Español</a> ·
+        <a href="https://github.com/Elias136189/One-Module-Script">GitHub Repository</a>
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

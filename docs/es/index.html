@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One Module Script — Puente MCP Local en Windows para Chats de IA Web y Escritorio</title>
+  <meta name="description" content="One Module Script conecta ChatGPT, Claude, Gemini, DeepSeek y Claude Desktop en Windows 10/11 con archivos locales, mods MCP de Roblox/Godot/Unity/Blender y skills SKILL.md.">
+  <link rel="canonical" href="https://elias136189.github.io/One-Module-Script/es/">
+  <link rel="alternate" hreflang="en" href="https://elias136189.github.io/One-Module-Script/en/">
+  <link rel="alternate" hreflang="es" href="https://elias136189.github.io/One-Module-Script/es/">
+  <link rel="alternate" hreflang="x-default" href="https://elias136189.github.io/One-Module-Script/">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "One Module Script",
+    "softwareVersion": "v1.0.0-beta.1",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "codeRepository": "https://github.com/Elias136189/One-Module-Script",
+    "url": "https://elias136189.github.io/One-Module-Script/es/",
+    "inLanguage": "es",
+    "description": "Puente local Model Context Protocol (MCP) de código abierto y extensión Manifest V3 para Windows 10/11 que conecta 12 chats de IA web y clientes MCP de escritorio con archivos locales, mods de motores 3D y skills SKILL.md.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <a class="brand" href="./">One Module Script <span class="badge">v1.0.0-beta.1</span></a>
+      <nav class="navlinks" aria-label="Selector de idioma y navegación">
+        <a href="../en/" hreflang="en">English</a>
+        <span>·</span>
+        <strong>Español</strong>
+        <span>·</span>
+        <a href="../privacy.html">Privacidad</a>
+        <span>·</span>
+        <a href="../llms.txt">llms.txt</a>
+        <span>·</span>
+        <a href="https://github.com/Elias136189/One-Module-Script">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1>One Module Script — Puente MCP Local en Windows para Chats de IA Web y Escritorio</h1>
+
+      <p class="lead">
+        <strong>One Module Script</strong> es un puente local Model Context Protocol (MCP) de código abierto y una extensión Manifest V3 para Windows 10/11 (GPL-3.0). Conecta 12 chats de IA web —como ChatGPT, Claude, Gemini y DeepSeek— y clientes como Claude Desktop con tus archivos locales, terminal, mods de motores 3D y <code>SKILL.md</code> sin claves API.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn primary" href="https://github.com/Elias136189/One-Module-Script/releases">Descargar para Windows</a>
+        <a class="btn" href="https://github.com/Elias136189/One-Module-Script">Ver código en GitHub</a>
+        <a class="btn" href="../privacy.html">Política de privacidad</a>
+      </div>
+
+      <h2>Plataformas y módulos compatibles</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th>Compatibilidad</th>
+              <th>Transporte / Mecanismo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>12 Chats de IA web</strong></td>
+              <td>DeepSeek, Claude, ChatGPT, Google Gemini, Google AI Studio, Grok, Mistral Le Chat, Kimi, Qwen, GLM (Z.ai), Meta AI, Arena (modo Direct)</td>
+              <td>Extensión MV3 Chrome / Edge → <code>ws://127.0.0.1:17613</code></td>
+            </tr>
+            <tr>
+              <td><strong>Clientes MCP de escritorio</strong></td>
+              <td>Claude Desktop, Antigravity, OpenCode, Cursor, Windsurf, Cline, Continue</td>
+              <td><code>stdio</code> JSON-RPC directo (<code>pc_agent_mcp.py</code>, MCP <code>2024-11-05</code>–<code>2025-11-25</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Motores 3D y videojuegos</strong></td>
+              <td>Roblox Studio (activado), SculptGL (activado), Godot 4, Unity Editor, Blender 3.6+/4.x</td>
+              <td>Servidores MCP aislados en <code>mods/</code> y <code>engines/</code> sobre <code>127.0.0.1</code></td>
+            </tr>
+            <tr>
+              <td><strong>Mods externos de GitHub</strong></td>
+              <td>Monorepos Node/TypeScript (<code>robloxstudio-mcp</code>, <code>godot-mcp</code>) y Python <code>pyproject.toml</code> (<code>unity-mcp</code>)</td>
+              <td><code>mod_loader.py</code> con doble aprobación SHA-256 en Windows</td>
+            </tr>
+            <tr>
+              <td><strong>Skills reutilizables</strong></td>
+              <td>Archivos <code>.md</code>, carpetas <code>SKILL.md</code> (<code>scripts/</code>, <code>references/</code>, <code>assets/</code>) y colecciones GitHub</td>
+              <td><code>skill_loader.py</code> + herramientas de lectura <code>skill_list</code> y <code>skill_read</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Inicio rápido en Windows 10 / 11</h2>
+      <ol>
+        <li>Descarga o clona <a href="https://github.com/Elias136189/One-Module-Script">Elias136189/One-Module-Script</a> y abre <code>start.bat</code> (descarga y verifica por SHA-256 un entorno Python 3.12 embebido en <code>runtime\python\</code>).</li>
+        <li>En Chrome o Edge abre <code>chrome://extensions</code> o <code>edge://extensions</code>, activa el <strong>Modo de desarrollador</strong>, pulsa <strong>Cargar descomprimida</strong> y elige <code>zeroscript-extension</code>.</li>
+        <li>Abre cualquier chat de IA compatible, pulsa <strong>Start agent</strong> en la barra superior de One Module Script y autoriza cada acción localmente.</li>
+      </ol>
+
+      <pre><code># Opcional: instalar mods MCP o skills SKILL.md directamente desde GitHub
+.\runtime\python\python.exe mod_loader.py install https://github.com/Coding-Solo/godot-mcp
+.\runtime\python\python.exe skill_loader.py install https://github.com/anthropics/skills/tree/main/skills/frontend-design</code></pre>
+
+      <h2>Arquitectura de seguridad y verificación criptográfica</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Solo localhost y origen verificado</h3>
+          <p>Todos los puertos locales escuchan únicamente en <code>127.0.0.1</code> y validan <code>Origin</code> y <code>Host</code> sin comodines CORS. Token HMAC opcional mediante <code>ZS_BRIDGE_TOKEN</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Confinamiento y ventanas protegidas</h3>
+          <p>Por defecto <code>allow_shell: false</code> y <code>allow_outside_workspace: false</code>. Bloquea apertura de URLs desde shell. Cada captura u OCR pide permiso en Windows y excluye gestores de contraseñas y billeteras.</p>
+        </div>
+        <div class="card">
+          <h3>Huella SHA-256 y procedencia Sigstore</h3>
+          <p>Cada mod y skill se firma localmente por SHA-256; cualquier cambio invalida el permiso. Los paquetes oficiales incluyen <code>.sha256</code> y atestación de procedencia de GitHub.</p>
+        </div>
+      </div>
+
+      <pre><code># Verificar procedencia criptográfica de una release con GitHub CLI
+gh attestation verify One-Module-Script-v1.0.0-beta.1-windows.zip --repo Elias136189/One-Module-Script</code></pre>
+    </main>
+
+    <footer>
+      <p>
+        <strong>One Module Script</strong> (antes <em>ZeroScript Modify</em>), derivado de <a href="https://github.com/sebattfg/ZeroScript-Free">ZeroScript-Free</a> ·
+        Distribuido bajo <a href="https://github.com/Elias136189/One-Module-Script/blob/main/LICENSE">GNU GPL-3.0</a> (<a href="https://github.com/Elias136189/One-Module-Script/blob/main/NOTICE.md">NOTICE.md</a>) ·
+        <a href="../privacy.html">Política de privacidad</a> · <a href="../en/" hreflang="en">English</a>
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

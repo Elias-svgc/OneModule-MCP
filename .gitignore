@@ -1,12 +1,12 @@
 # ── Runtime Python portable (local / USB; se regenera con preparar_portable.bat) ──
 runtime/
 
-# ── Carpetas solo locales ────────────────────────────────────────────────
+# ── Carpetas solo locales y artefactos de empaquetado ────────────────────
 Compressed/
 Deprecated/
 ExtensionPresentation/
 presentation/
-docs/
+dist/
 
 # ── Comprimidos ──────────────────────────────────────────────────────────
 *.zip

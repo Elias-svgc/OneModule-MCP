@@ -209,6 +209,62 @@ class SkillLoaderTests(unittest.TestCase):
             mgr.load_config()
             self.assertIn("godot_guide", mgr.skills)
 
+    def test_standard_skill_directories_scripts_references_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp) / "skills"
+            sk = sdir / "std-skill"
+            for sub in ("scripts", "references", "assets"):
+                (sk / sub).mkdir(parents=True)
+            (sk / "SKILL.md").write_text(
+                "---\nname: Standard Skill\ndescription: Uses standard folders\n---\nInstructions.\n",
+                encoding="utf-8",
+            )
+            (sk / "scripts" / "helper.py").write_text("print('ok')\n", encoding="utf-8")
+            (sk / "references" / "spec.md").write_text("# Spec\nDetails.\n", encoding="utf-8")
+            (sk / "assets" / "diagram.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+
+            found, errors = skill_loader.discover_active_skills(sdir, Path(tmp) / "app.json", lambda *_: True)
+            self.assertEqual(errors, [])
+            spec = found["std-skill"]
+            grouped = skill_loader.classify_skill_resources(spec.resources)
+            self.assertEqual(grouped["scripts"], ("scripts/helper.py",))
+            self.assertEqual(grouped["references"], ("references/spec.md",))
+            self.assertEqual(grouped["assets"], ("assets/diagram.png",))
+
+            main_out = skill_loader.read_skill_content(spec)
+            self.assertIn("scripts/ (1): scripts/helper.py", main_out)
+            self.assertIn("references/ (1): references/spec.md", main_out)
+            self.assertIn("assets/ (1): assets/diagram.png", main_out)
+
+            img_out = skill_loader.read_skill_content(spec, resource="assets/diagram.png")
+            self.assertIn("pc_read_image", img_out)
+
+    def test_pc_shell_blocks_url_and_uri_protocol_launching(self):
+        blocked_commands = [
+            "Start-Process https://evil.example/payload",
+            "start 'https://evil.example'",
+            "cmd.exe /c start \"\" \"https://evil.example\"",
+            "explorer.exe https://evil.example",
+            "rundll32 url.dll,FileProtocolHandler https://evil.example",
+            "xdg-open https://evil.example",
+            "Start-Process ms-msdt:/id PCWDiagnostic",
+        ]
+        with mock.patch.dict(pc_agent_mcp.CFG, {"allow_shell": True}, clear=False):
+            for cmd in blocked_commands:
+                self.assertIsNotNone(pc_agent_mcp._shell_url_launch_reason(cmd), cmd)
+                out = pc_agent_mcp.dispatch_tool("pc_shell", {"command": cmd})
+                self.assertTrue(str(out).startswith("ERROR: PermissionError:"), f"Did not block: {cmd} -> {out}")
+
+        allowed_cli_commands = [
+            "git remote set-url origin https://github.com/Elias136189/One-Module-Script.git",
+            "git clone https://github.com/Coding-Solo/godot-mcp",
+            "Invoke-RestMethod -Uri https://api.github.com/repos/Elias136189/One-Module-Script",
+            "curl -fsSL https://example.com/data.json",
+            "python -c \"with open('README.md') as f: print(len(f.read()))\"",
+        ]
+        for cmd in allowed_cli_commands:
+            self.assertIsNone(pc_agent_mcp._shell_url_launch_reason(cmd), f"False positive on: {cmd}")
+
 
 if __name__ == "__main__":
     unittest.main()

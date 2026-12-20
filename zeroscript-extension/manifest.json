@@ -2,12 +2,15 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArG7BkJXLo2jkLEym60yUTdHP+vcsdewG9DgBI9ikBqyvGjf6p0V42VSp45J6goCaXwW9hFNHT/qtm0g9R/CkA1/C1NRUIbSi5n9s/zsvFlwXu1O+49lSpdLFxH7+KBwFYMacnnCwwUz6fOGPaUPS1cdA3dL8qW5tKvBS/FT/f7Rno/JwPVv0SU6/QTY6rhhsithhBcUgsQfWG/6GU7tA75QQkFKMCSHpUQwt7xpd9KtT8d/JGU9f8V0tJM3T73/YnCz1Ey/SF42/x1/xypHvMg16FfmiHcC59ljN6GnbblBqGtt3yYm/PUhfLuSHyKhXCLOg9iBlTfnalkyPRPZ8zQIDAQAB",
   "name": "One Module Script",
-  "version": "0.4.0",
-  "description": "Turn Claude, ChatGPT, DeepSeek, Gemini, Google AI Studio, Grok, Mistral, Kimi, GLM, Qwen, Arena or Meta AI into an agent for your own computer: read/write files, search them and run commands through a local bridge.",
+  "version": "0.9.1",
+  "version_name": "1.0.0-beta.1",
+  "description": "Connect Claude, ChatGPT, DeepSeek, Gemini, AI Studio, Grok, Mistral, Kimi, GLM, Qwen, Arena or Meta AI to local files, MCP mods and skills via a local bridge.",
   "permissions": ["storage"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none';"
+  },
   "host_permissions": [
     "https://chat.deepseek.com/*",
-    "https://deepseek.com/*",
     "https://claude.ai/*",
     "https://chatgpt.com/*",
     "https://www.chatgpt.com/*",
@@ -28,7 +31,7 @@
     "https://chat.lmsys.org/*",
     "https://www.meta.ai/*",
     "https://meta.ai/*",
-    "https://stephaneginier.com/*",
+    "https://stephaneginier.com/sculptgl/*",
     "http://127.0.0.1/*",
     "ws://127.0.0.1/*"
   ],

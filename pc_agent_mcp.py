@@ -2443,6 +2443,64 @@ def _shell_outside_workspace_reasons(command: str, cwd: Path) -> list[str]:
     return unique
 
 
+_URL_OR_URI_TARGET_RE = (
+    r"""(?:["']?\s*(?:https?|ftp|file|mailto|ms-[a-z0-9-]+|search-ms|vscode|steam|discord|slack|tg)://|["']?\s*(?:mailto|ms-[a-z0-9-]+|search-ms):|["']?\s*www\.)"""
+)
+_SHELL_URL_LAUNCH_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"(?:^|[;&|()\r\n]\s*)(?:Start-Process|saps|start)(?:\.exe)?\b[^\r\n;|&]*" + _URL_OR_URI_TARGET_RE,
+            flags=re.IGNORECASE,
+        ),
+        "Start-Process / start with external URL or URI scheme",
+    ),
+    (
+        re.compile(
+            r"\bcmd(?:\.exe)?\s+/[ck]\s+(?:[^\r\n;|&]*\bstart\b[^\r\n;|&]*)" + _URL_OR_URI_TARGET_RE,
+            flags=re.IGNORECASE,
+        ),
+        "cmd.exe /c start with external URL or URI scheme",
+    ),
+    (
+        re.compile(
+            r"(?:^|[;&|()\r\n]\s*)explorer(?:\.exe)?\b[^\r\n;|&]*" + _URL_OR_URI_TARGET_RE,
+            flags=re.IGNORECASE,
+        ),
+        "explorer.exe with external URL or URI scheme",
+    ),
+    (
+        re.compile(
+            r"\brundll32(?:\.exe)?\b[^\r\n;|&]*(?:url\.dll\s*,\s*FileProtocolHandler|shell32\.dll\s*,\s*ShellExec_RunDLL)\b",
+            flags=re.IGNORECASE,
+        ),
+        "rundll32 protocol handler invocation",
+    ),
+    (
+        re.compile(
+            r"(?:\[(?:System\.)?Diagnostics\.Process\]::Start|\bShell\.Application\b|\bWScript\.Shell\b|\bwebbrowser\.open\b)[^\r\n;|&]*"
+            + _URL_OR_URI_TARGET_RE,
+            flags=re.IGNORECASE,
+        ),
+        "programmatic browser/URI launcher",
+    ),
+    (
+        re.compile(
+            r"(?:^|[;&|()\r\n]\s*)(?:xdg-open|wslview|sensible-browser|gio\s+open|open)\s+" + _URL_OR_URI_TARGET_RE,
+            flags=re.IGNORECASE,
+        ),
+        "POSIX browser/URI opener (xdg-open / open)",
+    ),
+)
+
+
+def _shell_url_launch_reason(command: str) -> str | None:
+    """Detecta intentos de abrir URLs o esquemas URI en el navegador/SO desde pc_shell."""
+    for pattern, label in _SHELL_URL_LAUNCH_PATTERNS:
+        if pattern.search(command):
+            return label
+    return None
+
+
 def tool_shell(args: dict[str, Any]) -> str:
     if not CFG["allow_shell"]:
         raise PermissionError(
@@ -2452,6 +2510,11 @@ def tool_shell(args: dict[str, Any]) -> str:
     command = args.get("command")
     if not isinstance(command, str) or not command.strip():
         raise ValueError("command is required")
+    url_launch_reason = _shell_url_launch_reason(command)
+    if url_launch_reason:
+        raise PermissionError(
+            f"Opening URLs or external URI protocol handlers from pc_shell is blocked for security ({url_launch_reason})."
+        )
     cwd = resolve_path(args.get("cwd"), allow_outside_check=False)
     outside_reasons = _shell_outside_workspace_reasons(command, cwd)
     if outside_reasons:
@@ -3301,16 +3364,26 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     result: dict[str, Any] = {
                         "protocolVersion": protocol,
-                        "capabilities": {"tools": {"listChanged": False}},
+                        "capabilities": {
+                            "tools": {"listChanged": False},
+                            "resources": {"listChanged": False},
+                            "prompts": {"listChanged": False},
+                        },
                         "serverInfo": {
                             "name": "zeroscript-pc",
-                            "title": "ZeroScript PC Agent",
+                            "title": "One Module Script PC Agent",
                             "version": SERVER_VERSION,
                         },
                         "instructions": INSTRUCTIONS,
                     }
                 elif method == "tools/list":
                     result = {"tools": TOOLS}
+                elif method == "resources/list":
+                    result = {"resources": []}
+                elif method == "resources/templates/list":
+                    result = {"resourceTemplates": []}
+                elif method == "prompts/list":
+                    result = {"prompts": []}
                 elif method == "tools/call":
                     params = message.get("params") or {}
                     name = params.get("name") or ""

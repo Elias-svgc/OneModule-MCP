@@ -85,7 +85,8 @@
   // Shown in the panel instead of a static "Free" label, so a user's screenshot
   // alone tells us which build they're on for debugging. Pulled from
   // manifest.json (single source of truth) rather than duplicated here.
-  const EXT_VERSION = chrome.runtime.getManifest().version;
+  const _MANIFEST = chrome.runtime.getManifest();
+  const EXT_VERSION = _MANIFEST.version_name || _MANIFEST.version;
   // YouTube tutorial - how to set up the Bridge.
   const VIDEO_URL = "https://youtu.be/kPKiZLZ9_Ps";
   // AI chat sites ZeroScript works on. Keep in sync with manifest.json

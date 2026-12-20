@@ -89,6 +89,7 @@ JSON_FILES = {
     "mods/roblox/mod.json": ["enabled", "command"],
     "mods/godot/mod.json": ["enabled", "command"],
     "mods/unity/mod.json": ["enabled", "command"],
+    "server.json": ["$schema", "name", "description", "version", "repository"],
 }
 
 OBLIGATORIOS = [
@@ -96,7 +97,28 @@ OBLIGATORIOS = [
     "pc_agent_mcp.py",
     "start.bat",
     "LICENSE",
+    "NOTICE.md",
     "README.md",
+    "README.es.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/feature_request.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    "server.json",
+    "llms-install.md",
+    "docs/.nojekyll",
+    "docs/index.html",
+    "docs/en/index.html",
+    "docs/es/index.html",
+    "docs/privacy.html",
+    "docs/robots.txt",
+    "docs/sitemap-pages.xml",
+    "docs/sitemap.txt",
+    "docs/llms.txt",
     "zeroscript-extension/manifest.json",
     "chat-local/server.py",
     "mod_loader.py",
@@ -226,8 +248,13 @@ def revisar_manifest():
         except Exception:
             PROBLEMAS.append("manifest.json: el campo 'key' no es base64 valido")
     hosts = data.get("host_permissions") or []
+    if "<all_urls>" in hosts or "*://*/*" in hosts:
+        PROBLEMAS.append("manifest.json: no se permite <all_urls> ni *://*/* en host_permissions")
     if len(hosts) not in (8, 14, 24, 25):
         AVISOS.append(f"manifest.json: {len(hosts)} host_permissions (se esperaban 8, 14, 24 o 25)")
+    csp_str = json.dumps(data.get("content_security_policy") or {})
+    if "unsafe-eval" in csp_str:
+        PROBLEMAS.append("manifest.json: unsafe-eval prohibido en content_security_policy")
 
 
 def id_extension(ruta: Path) -> str:
@@ -339,7 +366,10 @@ def revisar_rutas_personales():
             continue
         if rel in ARCHIVOS_EXCLUIDOS_RUTAS:
             continue
-        if p.suffix.lower() not in (".py", ".json", ".md", ".bat", ".ps1", ".vbs", ".cmd", ".js"):
+        if p.suffix.lower() not in (
+            ".py", ".json", ".md", ".bat", ".ps1", ".vbs", ".cmd", ".js",
+            ".html", ".xml", ".txt", ".yml", ".yaml", ".css",
+        ):
             continue
         try:
             texto = p.read_text(encoding="utf-8", errors="ignore")
@@ -351,6 +381,32 @@ def revisar_rutas_personales():
                 break
 
 
+def revisar_registro_y_seo():
+    srv = ROOT / "server.json"
+    if srv.is_file():
+        try:
+            data = json.loads(srv.read_text(encoding="utf-8"))
+            desc = str(data.get("description") or "")
+            ver = str(data.get("version") or "")
+            if len(desc) > 100:
+                PROBLEMAS.append(f"server.json: description supera 100 caracteres ({len(desc)})")
+            if ver.startswith(("v", "^")):
+                PROBLEMAS.append(f"server.json: version no debe llevar prefijo 'v' ni '^' ({ver})")
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    for rel in ("docs/index.html", "docs/en/index.html", "docs/es/index.html", "docs/privacy.html"):
+        p = ROOT / rel
+        if not p.is_file():
+            continue
+        try:
+            html = p.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if "aggregateRating" in html:
+            PROBLEMAS.append(f"{rel}: prohibido incluir aggregateRating inventado en JSON-LD")
+
+
 def main() -> int:
     revisar_python()
     revisar_json()
@@ -359,6 +415,7 @@ def main() -> int:
     revisar_extension_agente_pc()
     revisar_bat_crlf()
     revisar_obligatorios()
+    revisar_registro_y_seo()
     revisar_rutas_personales()
 
     print("== Comprobacion del proyecto ==")

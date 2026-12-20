@@ -256,6 +256,31 @@ def run_subprocess(
     }
 
 
+def _enrich_tool_annotations(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Garantiza title y annotations MCP en todas las herramientas de motores."""
+    enriched: list[dict[str, Any]] = []
+    for raw_tool in tools:
+        tool = dict(raw_tool)
+        name = str(tool.get("name") or "")
+        if "title" not in tool and name:
+            tool["title"] = name.replace("_", " ").strip().title()
+        if "annotations" not in tool:
+            is_readonly = (
+                name.endswith(("_status", "_capture", "_capture_viewport", "_capture_scene", "_render_viewport"))
+                or "_get_" in name
+                or "_list_" in name
+            )
+            is_destructive = name.endswith(("_execute_python", "_run_headless", "_write_script"))
+            tool["annotations"] = {
+                "readOnlyHint": is_readonly,
+                "destructiveHint": (False if is_readonly else is_destructive),
+                "idempotentHint": is_readonly,
+                "openWorldHint": False,
+            }
+        enriched.append(tool)
+    return enriched
+
+
 class SimpleMCPServer:
     """Servidor MCP JSON-RPC 2.0 por stdio, compatible con bridge.py y clientes MCP."""
 
@@ -273,7 +298,7 @@ class SimpleMCPServer:
         self.title = title
         self.version = version
         self.instructions = instructions
-        self.tools = tools
+        self.tools = _enrich_tool_annotations(tools)
         self.handlers = handlers
         self.check_callback = check_callback
 
@@ -372,7 +397,11 @@ class SimpleMCPServer:
                         protocol = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else "2024-11-05"
                         result: dict[str, Any] = {
                             "protocolVersion": protocol,
-                            "capabilities": {"tools": {"listChanged": False}},
+                            "capabilities": {
+                                "tools": {"listChanged": False},
+                                "resources": {"listChanged": False},
+                                "prompts": {"listChanged": False},
+                            },
                             "serverInfo": {
                                 "name": self.server_name,
                                 "title": self.title,
@@ -382,6 +411,12 @@ class SimpleMCPServer:
                         }
                     elif method == "tools/list":
                         result = {"tools": self.tools}
+                    elif method == "resources/list":
+                        result = {"resources": []}
+                    elif method == "resources/templates/list":
+                        result = {"resourceTemplates": []}
+                    elif method == "prompts/list":
+                        result = {"prompts": []}
                     elif method == "tools/call":
                         params = message.get("params") if isinstance(message.get("params"), dict) else {}
                         name = str(params.get("name") or "")

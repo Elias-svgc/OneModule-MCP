@@ -1036,6 +1036,23 @@ def discover_active_skills(
     return specs, errors
 
 
+def classify_skill_resources(resources: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
+    """Clasifica archivos anexos segun la estructura estandar SKILL.md (scripts/, references/, assets/)."""
+    buckets: dict[str, list[str]] = {
+        "scripts": [],
+        "references": [],
+        "assets": [],
+        "other": [],
+    }
+    for rel in resources:
+        head = rel.split("/", 1)[0].casefold() if "/" in rel else ""
+        if head in ("scripts", "references", "assets"):
+            buckets[head].append(rel)
+        else:
+            buckets["other"].append(rel)
+    return {k: tuple(v) for k, v in buckets.items()}
+
+
 def read_skill_content(spec: SkillSpec, resource: str | None = None) -> str:
     """Lee el ``SKILL.md`` principal o un archivo anexo dentro de la carpeta aprobada del skill."""
     if resource is None or not str(resource).strip():
@@ -1049,6 +1066,11 @@ def read_skill_content(spec: SkillSpec, resource: str | None = None) -> str:
             f"Entry: {spec.entry_file}",
         ]
         if spec.resources:
+            grouped = classify_skill_resources(spec.resources)
+            for section in ("scripts", "references", "assets"):
+                items = grouped[section]
+                if items:
+                    header.append(f"{section}/ ({len(items)}): {', '.join(items[:20])}")
             shown = ", ".join(spec.resources[:40])
             more = f" (+{len(spec.resources) - 40} more)" if len(spec.resources) > 40 else ""
             header.append(f"Bundled resources (read via skill_read with resource=...): {shown}{more}")
@@ -1063,6 +1085,12 @@ def read_skill_content(spec: SkillSpec, resource: str | None = None) -> str:
     target = _safe_local_file(spec.skill_root, clean_rel)
     if target is None or not _inside(target, spec.target_path.resolve()):
         raise ValueError(f"resource not found inside skill '{spec.skill_id}': {resource!r}")
+    if target.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}:
+        return (
+            f"# Skill Image Asset: {spec.skill_id}/{target.relative_to(spec.skill_root).as_posix()}\n"
+            f"Path: {target}\n"
+            "Use `pc_read_image` with the path above to inspect this image asset visually."
+        )
     size = target.stat().st_size
     if size > _MAX_RESOURCE_READ_BYTES:
         raise ValueError(f"skill resource exceeds {_MAX_RESOURCE_READ_BYTES} bytes: {resource!r}")

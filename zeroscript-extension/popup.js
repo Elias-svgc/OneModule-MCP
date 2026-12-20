@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 const KOFI_URL = "https://ko-fi.com/sebattfg";
 const SUPPORTED_HOSTS = [
-  "chat.deepseek.com", "deepseek.com",
+  "chat.deepseek.com",
   "claude.ai",
   "chatgpt.com", "www.chatgpt.com", "chat.openai.com",
   "gemini.google.com", "aistudio.google.com",
@@ -13,7 +13,8 @@ const SUPPORTED_HOSTS = [
 ];
 const DEFAULT_AI_URL = "https://chat.deepseek.com/";
 
-document.getElementById("ver").textContent = `v${chrome.runtime.getManifest().version}`;
+const _MANIFEST = chrome.runtime.getManifest();
+document.getElementById("ver").textContent = `v${_MANIFEST.version_name || _MANIFEST.version}`;
 
 function render(s) {
   const dot = document.getElementById("dot");

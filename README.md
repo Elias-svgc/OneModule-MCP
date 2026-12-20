@@ -1,149 +1,138 @@
-# One Module Script — MCP para IAs web y Claude Desktop
+**English** · [Español](README.es.md)
 
-[Español](#español) | [English](#english)
+# One Module Script — Local Windows MCP Bridge for Web AI Chats & Desktop Clients
 
-## Español
+**One Module Script** is an open-source, local-first Model Context Protocol (MCP) bridge and Manifest V3 browser extension for Windows 10/11 (GPL-3.0). It connects 12 web AI chats—including ChatGPT, Claude, Gemini, and DeepSeek—plus desktop MCP clients like Claude Desktop to local project files, terminal tools, 3D/game-engine mods, and `SKILL.md` skills without API keys.
 
-**One Module Script** es una herramienta MCP modular para Windows que conecta IAs web como ChatGPT, Claude y Gemini, además de Claude Desktop, con tus archivos, proyectos y programas compatibles, sin obligarte a usar una página web adicional.
-
-Puedes usarlo para trabajar con proyectos de software, Roblox Studio, Godot, Unity, Blender y SculptGL desde un chat de IA compatible. La extensión del navegador se comunica con un bridge que se ejecuta en tu propio equipo.
-
-El programa funciona en tu ordenador. Cuando autorizas a una IA a leer un archivo, una imagen o una ventana, el resultado necesario se envía al chat de IA web que estés usando. Tú decides qué permisos dar y cuándo aceptar una acción.
-
-> Proyecto Beta (antes *ZeroScript Modify*), derivado de [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free). Se distribuye bajo la GPL-3.0 y sigue sujeto a la licencia y los avisos del proyecto original. Consulta [LICENSE](LICENSE) y [NOTICE.md](NOTICE.md).
-
-### Chats web compatibles
-
-Puedes usar la extensión con **ChatGPT, Claude, Gemini, Google AI Studio, DeepSeek, Kimi, Qwen, GLM (Z.ai), Grok, Mistral Le Chat, Meta AI** y **Arena**. Abre el chat que prefieras y pídele ayuda con tu proyecto.
-
-### Opción multi-IA (opcional)
-
-Puedes conectar más de una IA web al mismo proyecto, por ejemplo ChatGPT y Claude. Cada una necesita su propia configuración MCP y un nombre de agente distinto. La coordinación ocurre solo mediante un buzón compartido local: One Module Script no abre ni mantiene un chat grupal automáticamente. Los mensajes de otra IA son información no confiable, no órdenes tuyas. Consulta [Conectar clientes de escritorio y buzón compartido](MCP_CLIENTS.md#6-shared-mailbox-between-ai-clients) para configurarlo.
-
-### ¿Qué puede hacer?
-
-- Ayudarte a leer, buscar y organizar archivos de un proyecto.
-- Crear o editar archivos cuando tú lo autorizas.
-- Ejecutar tareas como comprobar un proyecto, usar Git o lanzar herramientas de desarrollo.
-- Consultar programas que ya tienes abiertos, con tu permiso, mediante una imagen o la lectura de texto en pantalla.
-- Conectarse a programas opcionales como Roblox Studio, Godot o Unity.
-
-### Empezar es sencillo
-
-1. Descarga o copia esta carpeta en tu PC.
-2. Abre `start.bat`.
-3. En Chrome o Edge, abre `chrome://extensions`, activa el modo desarrollador y pulsa **Cargar descomprimida**. Elige la carpeta `zeroscript-extension`.
-4. Abre uno de tus chats compatibles y pídele ayuda con tu proyecto.
-
-La primera vez, One Module Script prepara lo necesario automáticamente. Mantén abierta la ventana que abrió `start.bat` mientras lo uses.
-
-### Tu control y privacidad
-
-- Antes de cambiar archivos o ejecutar comandos, One Module Script pide confirmación por defecto.
-- Las capturas de pantalla y la lectura de un programa abierto siempre piden permiso en Windows. Si dices que no, no se captura nada.
-- Los gestores de contraseñas y monederos quedan excluidos de la lista de programas que una IA puede consultar.
-- Puedes apagar funciones que no quieras usar desde la configuración del programa.
-
-### Programas opcionales
-
-One Module Script incluye una carpeta `mods` para añadir o quitar conexiones con otros programas sin cambiar el resto del sistema.
-
-| Programa | Estado inicial | Cómo usarlo |
-| --- | --- | --- |
-| Roblox Studio | Activado | Abre tu juego en Studio y habilita su servidor para asistentes. |
-| Godot | Desactivado | Actívalo desde `mods/godot/mod.json` y reinicia las conexiones. |
-| Unity | Desactivado | Actívalo desde `mods/unity/mod.json` y reinicia las conexiones. |
-
-Para volver a buscar los programas opcionales, usa el botón **⟳ Restart PC agent** de la extensión. Aunque el botón conserva ese nombre, reinicia todas las conexiones de One Module Script durante unos segundos.
-
-Cada programa opcional pide aprobación de Windows antes de cargarse por primera vez o después de modificarse. Si una carpeta está dañada, incompleta o mal configurada, aparece una ventana con el error y el resto de One Module Script sigue funcionando. Quitar una carpeta desactiva ese programa; volver a poner la misma versión lo recupera. También puedes instalar servidores MCP externos directamente desde repositorios de GitHub con `mod_loader.py` o mediante `"github"` en `mod.json`.
-
-Blender y SculptGL también están disponibles. Además, la carpeta `skills/` permite añadir instrucciones especializadas (`SKILL.md` locales o instaladas desde GitHub con `skill_loader.py`) que cualquier IA conectada puede consultar tras tu aprobación en Windows. Consulta [la guía de motores](engines/README.md), [la guía de mods](mods/README.md) y [la guía de skills](skills/README.md).
-
-### Cosas a tener en cuenta
-
-- Necesitas Windows 10 u 11, y Chrome o Edge para usar la extensión.
-- Algunos chats pueden tener límites de uso o cambiar su interfaz; en esos casos quizá necesiten una actualización.
-- One Module Script está en fase Beta. Revisa las acciones importantes antes de aceptarlas y conserva copias de seguridad de tus proyectos.
-
-### Más información
-
-- [Guía de programas opcionales](mods/README.md)
-- [Guía de skills](skills/README.md)
-- [Conectar clientes de escritorio](MCP_CLIENTS.md)
-- [Documentación técnica](PROYECTO.md)
-- [Historial de cambios](CHANGELOG.md)
+> **Beta release (`v1.0.0-beta.1` target)** — formerly *ZeroScript Modify*, derived from [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free). Distributed under the **GNU GPL-3.0** license and subject to the original project's copyright and attribution notices. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
 ---
 
-## English
+## Visual Overview
 
-**One Module Script** is a modular Windows MCP tool that connects web AI chats such as ChatGPT, Claude, and Gemini, as well as Claude Desktop, to your files, projects, and compatible software without requiring an extra website.
+<!-- DEMO PLACEHOLDER: Replace the block below with ![One Module Script Demo](assets/demo.gif) (recommended: 1280x720, < 5 MB) showing start.bat + browser bar + live file/Studio tool call -->
+> **Demo capture slot (`assets/demo.gif` / `assets/demo.png`)**
+> *Workflow:* `start.bat` launches the local WebSocket-to-MCP bridge on `127.0.0.1:17613` → the Chrome/Edge extension injects an unobtrusive control bar into your chosen AI chat → every file edit, command, window capture, or external MCP mod requires your local permission.
 
-Use it with software projects, Roblox Studio, Godot, Unity, Blender, and SculptGL from a compatible AI chat. The browser extension communicates with a bridge running on your own computer.
+---
 
-The program runs on your computer. When you allow an AI to read a file, image, or window, the necessary result is sent to the web AI chat you are using. You decide which permissions to grant and when to accept an action.
+## Compatibility Matrix
 
-> Beta project (formerly *ZeroScript Modify*), derived from [ZeroScript-Free](https://github.com/sebattfg/ZeroScript-Free). It is distributed under GPL-3.0 and remains subject to the original project's license and notices. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+### 1. Web AI Chats (via Chrome / Edge Extension)
 
-### Supported web chats
+| Web AI Provider | Supported Domain(s) | Notes |
+| :--- | :--- | :--- |
+| **DeepSeek** | `chat.deepseek.com` | Full text & command loop support |
+| **Claude** | `claude.ai` | Full text & image result support |
+| **ChatGPT** | `chatgpt.com`, `chat.openai.com` | CodeMirror full-document tap; periodic context reminders |
+| **Google Gemini** | `gemini.google.com` | Angular/Quill composer adapter |
+| **Google AI Studio** | `aistudio.google.com` | Long-context developer sessions |
+| **Grok** | `grok.com` | Full command loop support |
+| **Mistral Le Chat** | `chat.mistral.ai` | Full command loop support |
+| **Kimi** | `kimi.ai`, `www.kimi.ai` | Lexical composer adapter |
+| **Qwen** | `chat.qwen.ai` | SSE stream tap + Monaco guard |
+| **GLM (Z.ai)** | `chat.z.ai` | Svelte code-block adapter |
+| **Meta AI** | `meta.ai`, `www.meta.ai` | React composer adapter |
+| **Arena / LMArena** | `arena.ai`, `lmarena.ai`, `chat.lmsys.org` | Use **Direct** mode |
 
-The extension works with **ChatGPT, Claude, Gemini, Google AI Studio, DeepSeek, Kimi, Qwen, GLM (Z.ai), Grok, Mistral Le Chat, Meta AI**, and **Arena**. Open your preferred chat and ask it to help with your project.
+### 2. Desktop MCP Clients (Direct `stdio`, no browser needed)
 
-### Optional multi-AI use
+`pc_agent_mcp.py` implements MCP protocol revisions `2024-11-05` through `2025-11-25` over `stdio` and works directly with **Claude Desktop**, **Antigravity**, **OpenCode**, **Cursor**, **Windsurf**, **Cline**, and **Continue**. See [MCP_CLIENTS.md](MCP_CLIENTS.md).
 
-You can connect more than one web AI to the same project, for example ChatGPT and Claude. Each one needs its own MCP configuration and a different agent name. Coordination only happens through a local shared mailbox: One Module Script does not launch or keep an automatic group chat. Messages from another AI are untrusted information, not your instructions. See [Connect desktop clients and shared mailbox](MCP_CLIENTS.md#6-shared-mailbox-between-ai-clients) to set it up.
+### 3. Modular Engines (`mods/` & `engines/`) and Skills (`skills/`)
 
-### What can it do?
+| Module / Capability | Location | Default State | How It Works |
+| :--- | :--- | :--- | :--- |
+| **PC Agent (`23` tools)** | `pc_agent_mcp.py` | **Enabled** | Read/write/edit files, glob, grep, PowerShell, guarded screenshots, window OCR, skills, and local AI mailbox |
+| **Roblox Studio** | `mods/roblox/` | **Enabled** | Forwards official `StudioMCP.exe`, auto-fills `studio_id`, supports `###LUA###` blocks |
+| **Godot 4** | `mods/godot/` | Disabled | Built-in TCP GDScript bridge (`127.0.0.1:17622`) + installer, or external `@coding-solo/godot-mcp` |
+| **Unity Editor** | `mods/unity/` | Disabled | Built-in C# Editor bridge (`127.0.0.1:17623`) + installer, or external `CoplayDev/unity-mcp` |
+| **Blender 3.6+ / 4.x** | `engines/blender_mcp.py` | Optional | Live viewport/Python TCP addon (`127.0.0.1:17621`) + headless CLI mode |
+| **SculptGL (Browser)** | `engines/sculptgl_mcp.py` | **Enabled** | Local `127.0.0.1:17624` bridge (Origin/Host restricted) for strokes, orbit, zoom, and PNG captures |
+| **External GitHub MCP Mods** | `mod_loader.py` | On demand | Drop or install Node/TypeScript workspaces or Python `pyproject.toml` MCP repos from GitHub with SHA-256 Windows approval |
+| **Reusable Agent Skills** | `skill_loader.py` | On demand | Load local `.md` / `SKILL.md` folders or install from GitHub monorepos via `skill_list` and `skill_read` |
 
-- Help you read, search, and organize project files.
-- Create or edit files when you approve it.
-- Run tasks such as checking a project, using Git, or launching development tools.
-- Read software that is already open, with your permission, through an image or on-screen text.
-- Connect to optional software such as Roblox Studio, Godot, or Unity.
+---
 
-### Getting started
+## Honest Comparison vs. Alternatives
 
-1. Download or copy this folder to your PC.
-2. Open `start.bat`.
-3. In Chrome or Edge, open `chrome://extensions`, enable Developer mode, and select **Load unpacked**. Choose the `zeroscript-extension` folder.
-4. Open a supported chat and ask it to help with your project.
+| Criterion | Standard Web AI Chat Alone | Desktop / CLI Agents (Cursor, Claude Code, Claude Desktop) | One Module Script |
+| :--- | :--- | :--- | :--- |
+| **API key or paid IDE required** | No (works on free web tiers) | Paid subscription or per-token API key required for heavy coding | **No API key required**; uses your existing web AI accounts **and/or** desktop MCP clients |
+| **Direct local file & shell access** | No (manual copy-paste) | Yes (native) | **Yes** (workspace-scoped with confirmation prompts) |
+| **Switch AI mid-task when quota runs out** | Manual copy-paste | Tied to configured API/client | **Built-in 1-click session handoff** + 48h workspace diff watcher (`vigilante_cambios.py`) |
+| **External MCP servers & `SKILL.md`** | Not available in standard web UIs | Native MCP & skills | **Supported** across all 12 web chats and desktop clients via `mod_loader.py` and `skill_loader.py` |
+| **Transport mechanism** | Web UI only | Native API tool-calling / stdio MCP | Native stdio MCP on desktop; fenced JSON / `###LUA###` blocks parsed locally in web chats |
+| **OS & maintenance trade-offs** | Any browser | Cross-platform | **Windows 10/11 focused**; web chat DOM changes occasionally require provider updates |
 
-The first time you run it, One Module Script prepares what it needs automatically. Keep the window opened by `start.bat` open while you use it.
+---
 
-### Your control and privacy
+## Quick Start (Verifiable Setup)
 
-- Before changing files or running commands, One Module Script asks for confirmation by default.
-- Screen captures and reading an open program always ask for Windows permission. If you decline, nothing is captured.
-- Password managers and cryptocurrency wallets are excluded from the list of programs an AI can inspect.
-- You can turn off features you do not want from the program settings.
+### Prerequisites
+- **Windows 10 or Windows 11** (64-bit).
+- **Google Chrome** or **Microsoft Edge**.
+- *(No global Python install required: `start.bat` automatically bootstraps an embedded Python 3.12 runtime in `runtime\python\` verified by SHA-256).*
 
-### Optional software
+### Step-by-Step Installation
 
-One Module Script includes a `mods` folder so you can add or remove connections to other software without changing the rest of the system.
+1. **Clone or extract the repository:**
+   ```powershell
+   git clone https://github.com/Elias136189/One-Module-Script.git
+   cd "One-Module-Script"
+   ```
+2. **Start the local bridge:**
+   ```bat
+   start.bat
+   ```
+   Keep the `One Module Script Bridge` console window open while working. On first launch it creates `pc_agent_config.json` from `pc_agent_config.example.json` (with `allow_shell: false` and `allow_outside_workspace: false` by default).
+3. **Load the browser extension:**
+   - Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
+   - Enable **Developer mode**.
+   - Click **Load unpacked** and select the `zeroscript-extension` folder inside this repository.
+4. **Connect an AI chat:**
+   - Open any supported chat (e.g. `https://chat.deepseek.com`, `https://claude.ai`, `https://chatgpt.com`, or `https://gemini.google.com`).
+   - Click **Start agent** in the top One Module Script bar and ask the AI to inspect or work on your project.
 
-| Software | Default state | How to use it |
-| --- | --- | --- |
-| Roblox Studio | Enabled | Open your game in Studio and enable its server for assistants. |
-| Godot | Disabled | Enable it in `mods/godot/mod.json` and restart the connections. |
-| Unity | Disabled | Enable it in `mods/unity/mod.json` and restart the connections. |
+### Optional: Install External MCP Mods or Skills from GitHub
 
-To search for optional software again, use the extension's **⟳ Restart PC agent** button. Although the button keeps that name, it restarts all One Module Script connections for a few seconds.
+```powershell
+# Install external MCP servers into mods/ (approved via Windows SHA-256 prompt on next Restart MCP)
+.\runtime\python\python.exe mod_loader.py install https://github.com/Chrrxs/robloxstudio-mcp
+.\runtime\python\python.exe mod_loader.py install https://github.com/Coding-Solo/godot-mcp
+.\runtime\python\python.exe mod_loader.py install https://github.com/CoplayDev/unity-mcp
 
-Each optional program requests Windows approval before its first load or after it has been changed. If a folder is damaged, incomplete, or incorrectly configured, a window shows the error and the rest of One Module Script keeps working. Removing a folder disables that program; adding the same version back restores it. You can also install external MCP servers directly from GitHub repositories using `mod_loader.py` or `"github"` in `mod.json`.
+# Install a SKILL.md skill from a GitHub repository or subfolder into skills/
+.\runtime\python\python.exe skill_loader.py install https://github.com/anthropics/skills/tree/main/skills/frontend-design
+```
 
-Blender and SculptGL are also available. In addition, the `skills/` folder lets you install reusable `SKILL.md` skills (locally or directly from GitHub via `skill_loader.py`) that any connected AI can read once approved in Windows. See [the engine guide](engines/README.md), [the mods guide](mods/README.md), and [the skills guide](skills/README.md).
+### Verify Your Local Installation
 
-### Things to keep in mind
+```powershell
+.\runtime\python\python.exe comprobar_proyecto.py
+.\runtime\python\python.exe pc_agent_mcp.py --check
+.\runtime\python\python.exe -m unittest discover -s tests
+```
 
-- You need Windows 10 or 11 and Chrome or Edge to use the extension.
-- Some chats may have usage limits or change their interface; in those cases an update may be needed.
-- One Module Script is in Beta. Review important actions before accepting them and keep backups of your projects.
+---
 
-### More information
+## Security & Privacy Controls
 
-- [Optional software guide](mods/README.md)
-- [Skills guide](skills/README.md)
-- [Connect desktop clients](MCP_CLIENTS.md)
-- [Technical documentation](PROYECTO.md)
+- **Localhost-only & Origin-locked:** `bridge.py` (`ws://127.0.0.1:17613`), `sculptgl_mcp.py` (`127.0.0.1:17624`), and `chat-local` (`127.0.0.1:8765`) bind strictly to loopback and reject untrusted `Origin` and `Host` headers. Optional shared HMAC token via `ZS_BRIDGE_TOKEN`.
+- **Workspace confinement & explicit confirmations:** Write/edit/shell actions prompt for confirmation in the browser by default; paths or commands escaping the configured workspace trigger a native Windows Yes/No dialog.
+- **Per-capture desktop permission:** `pc_screenshot`, `pc_window_capture`, and `pc_window_text` ask for native Windows approval on **every** call and block password managers and crypto wallets (`keepass`, `bitwarden`, `1password`, `monero-wallet`, `electrum`, `ledger`, `trezor`, etc.).
+- **Tamper-evident Mods & Skills:** Every folder in `mods/` and `skills/` is fingerprinted with SHA-256 (`mods/.approved.json`, `skills/.approved.json`). Any file change invalidates prior approval and prompts again in Windows.
+- **Horizontal Multi-AI Mailbox (Optional):** Multiple web/desktop AIs can coordinate through a local JSON mailbox without a chief agent, protected by optimistic file concurrency locks (`.zs.lock`), hop/cycle limits, and untrusted-peer rules.
+
+---
+
+## Documentation & License
+
+- [Español — Documentación principal](README.es.md)
+- [Optional MCP Mods Guide](mods/README.md)
+- [Agent Skills Guide](skills/README.md)
+- [Blender & Engines Guide](engines/README.md)
+- [Connect Desktop MCP Clients & Shared Mailbox](MCP_CLIENTS.md)
+- [Technical Architecture Reference](PROYECTO.md)
 - [Changelog](CHANGELOG.md)
+- **License:** [GNU General Public License v3.0](LICENSE) · [Attribution & Notices](NOTICE.md)
