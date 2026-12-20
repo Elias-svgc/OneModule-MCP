@@ -14,7 +14,7 @@ OneModule MCP provides two local entry points on Windows: `bridge.py` (`ws://127
 
 - [LLM Installation Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/llms-install.md): Deterministic step-by-step instructions for AI coding agents to install, verify, and register `pc_agent_mcp.py`.
 - [MCP Client Configuration Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/MCP_CLIENTS.md): Connecting `pc_agent_mcp.py` to Claude Desktop, OpenCode V2, Antigravity, and shared AI mailboxes.
-- [Official MCP Registry Metadata](https://github.com/Elias136189/OneModule-MCP/blob/main/server.json): Registry manifest (`io.github.Elias136189/onemodule-mcp`, version `1.0.0-beta.1`).
+- [Official MCP Registry Metadata](https://github.com/Elias136189/OneModule-MCP/blob/main/server.json): Registry manifest (`io.github.Elias136189/onemodule-mcp`, version `1.0.0-beta.2`).
 
 ## Architecture, Mods & Security
 

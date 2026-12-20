@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-**OneModule MCP** is currently preparing the `v1.0.0-beta.1` release line. Only the latest `1.0.0-beta.x` line (and `main`) receives active security fixes:
+**OneModule MCP** is currently preparing the `v1.0.0-beta.2` release line. Only the latest `1.0.0-beta.x` line (and `main`) receives active security fixes:
 
 | Version | Supported |
 | :--- | :--- |
 | `1.0.0-beta.x` / `main` | :white_check_mark: Yes |
-| `< 1.0.0-beta.1` (`0.2.x` – `0.4.0`) | :x: No (upgrade to `v1.0.0-beta.1` or `main`) |
+| `< 1.0.0-beta.2` (`0.2.x` – `0.4.0`) | :x: No (upgrade to `v1.0.0-beta.2` or `main`) |
 
 ## Reporting a Vulnerability Privately
 
@@ -21,7 +21,7 @@
 
 ### What to Include
 - Affected component (`bridge.py`, `pc_agent_mcp.py`, `mod_loader.py`, `skill_loader.py`, `window_tools.py`, `engines/`, or `zeroscript-extension/`).
-- Exact commit hash or tag (e.g. `v1.0.0-beta.1`) and Windows / browser version.
+- Exact commit hash or tag (e.g. `v1.0.0-beta.2`) and Windows / browser version.
 - Minimal step-by-step proof of concept (PoC) and expected security impact.
 
 ### Response Timeline (Target)
