@@ -51,3 +51,6 @@ __pycache__/
 
 # Informe historico: se elimino de GitHub el 18-nov-2026; solo copia local
 INFORME_CODIGO_MCP.md
+
+# Estado de tarea local (no se publica en GitHub)
+ESTADO_TAREA.md
