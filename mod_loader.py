@@ -172,18 +172,24 @@ def _safe_planned_local_file(base_dir: Path, rel_path: str, mod_root: Path) -> P
     raw_target = Path(rel_path)
     if raw_target.is_absolute() or any(part == ".." for part in raw_target.parts):
         return None
-    joined = base_dir / raw_target
+    if mod_root.is_symlink() or base_dir.is_symlink():
+        return None
+    root_resolved = mod_root.resolve()
+    base_resolved = base_dir.resolve()
+    if _has_symlink_component(base_dir, mod_root) and _has_symlink_component(base_resolved, root_resolved):
+        return None
+    joined = base_resolved / raw_target
     try:
-        rel_to_root = joined.relative_to(mod_root)
+        rel_to_root = joined.relative_to(root_resolved)
     except ValueError:
         return None
-    current = mod_root
+    current = root_resolved
     for part in rel_to_root.parts:
         current = current / part
         if current.is_symlink():
             return None
-    resolved = (base_dir.resolve() / raw_target).resolve()
-    if not _inside(resolved, mod_root):
+    resolved = joined.resolve()
+    if not _inside(resolved, root_resolved):
         return None
     return resolved
 
