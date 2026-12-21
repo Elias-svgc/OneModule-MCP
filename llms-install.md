@@ -1,6 +1,6 @@
 # OneModule MCP — LLM & Automated MCP Installation Guide (`llms-install.md`)
 
-This document provides deterministic, non-interactive instructions for AI coding assistants (Cline, Claude Code, OpenCode, Antigravity, Cursor, Windsurf) and developers to install, verify, and register **OneModule MCP** (`io.github.Elias136189/onemodule-mcp`) as a local `stdio` Model Context Protocol (MCP) server on Windows 10 or Windows 11.
+This document provides deterministic, non-interactive instructions for AI coding assistants (Cline, Claude Code, OpenCode, Antigravity, Cursor, Windsurf) and developers to install, verify, and register **OneModule MCP** (`io.github.Elias-svgc/onemodule-mcp`) as a local `stdio` Model Context Protocol (MCP) server on Windows 10 or Windows 11.
 
 ## 1. Prerequisites
 
@@ -13,7 +13,7 @@ This document provides deterministic, non-interactive instructions for AI coding
 Choose a clean installation directory (for example `C:\Tools\OneModule-MCP`) and clone the repository:
 
 ```powershell
-git clone https://github.com/Elias136189/OneModule-MCP.git "C:\Tools\OneModule-MCP"
+git clone https://github.com/Elias-svgc/OneModule-MCP.git "C:\Tools\OneModule-MCP"
 Set-Location "C:\Tools\OneModule-MCP"
 ```
 

@@ -10,9 +10,9 @@
 
 ## Vista rápida
 
-<!-- ESPACIO PARA DEMO: Reemplaza este bloque por ![Demostración de OneModule MCP](assets/demo.gif) (recomendado: 1280x720, < 5 MB) mostrando start.bat + barra en el navegador + ejecución de herramienta -->
-> **Espacio reservado para captura o GIF (`assets/demo.gif` / `assets/demo.png`)**
-> *Flujo real:* `start.bat` inicia el puente local WebSocket-a-MCP en `127.0.0.1:17613` → la extensión de Chrome/Edge añade una barra ligera en tu chat de IA → cada edición, comando, captura de ventana o mod MCP externo requiere tu autorización local.
+![Demostración de OneModule MCP](assets/demo.gif)
+
+*Flujo real:* `start.bat` inicia el puente local WebSocket-a-MCP en `127.0.0.1:17613` → la extensión de Chrome/Edge añade una barra ligera en tu chat de IA → cada edición, comando, captura de ventana o mod MCP externo requiere tu autorización local.
 
 ---
 
@@ -78,7 +78,7 @@
 
 1. **Clona o descomprime el repositorio:**
    ```powershell
-   git clone https://github.com/Elias136189/OneModule-MCP.git
+   git clone https://github.com/Elias-svgc/OneModule-MCP.git
    cd "OneModule-MCP"
    ```
 2. **Inicia el puente local:**

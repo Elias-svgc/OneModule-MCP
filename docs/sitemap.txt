@@ -1,5 +1,4 @@
-https://elias136189.github.io/OneModule-MCP/
-https://elias136189.github.io/OneModule-MCP/en/
-https://elias136189.github.io/OneModule-MCP/es/
-https://elias136189.github.io/OneModule-MCP/privacy.html
-https://elias136189.github.io/OneModule-MCP/llms.txt
+https://elias-svgc.github.io/OneModule-MCP/
+https://elias-svgc.github.io/OneModule-MCP/en/
+https://elias-svgc.github.io/OneModule-MCP/es/
+https://elias-svgc.github.io/OneModule-MCP/privacy.html

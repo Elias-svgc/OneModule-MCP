@@ -6,20 +6,20 @@ OneModule MCP provides two local entry points on Windows: `bridge.py` (`ws://127
 
 ## Documentation
 
-- [English Overview](https://elias136189.github.io/OneModule-MCP/en/): Full Windows setup guide, platform compatibility matrix, security model, and Sigstore attestation commands.
-- [Documentación en Español](https://elias136189.github.io/OneModule-MCP/es/): Guía completa en español de instalación, matriz de compatibilidad, seguridad local y uso de mods/skills.
-- [Extension Privacy Policy](https://elias136189.github.io/OneModule-MCP/privacy.html): Zero-telemetry privacy policy and per-permission Manifest V3 explanation.
+- [English Overview](https://elias-svgc.github.io/OneModule-MCP/en/): Full Windows setup guide, platform compatibility matrix, security model, and Sigstore attestation commands.
+- [Documentación en Español](https://elias-svgc.github.io/OneModule-MCP/es/): Guía completa en español de instalación, matriz de compatibilidad, seguridad local y uso de mods/skills.
+- [Extension Privacy Policy](https://elias-svgc.github.io/OneModule-MCP/privacy.html): Zero-telemetry privacy policy and per-permission Manifest V3 explanation.
 
 ## Installation & MCP Registry
 
-- [LLM Installation Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/llms-install.md): Deterministic step-by-step instructions for AI coding agents to install, verify, and register `pc_agent_mcp.py`.
-- [MCP Client Configuration Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/MCP_CLIENTS.md): Connecting `pc_agent_mcp.py` to Claude Desktop, OpenCode V2, Antigravity, and shared AI mailboxes.
-- [Official MCP Registry Metadata](https://github.com/Elias136189/OneModule-MCP/blob/main/server.json): Registry manifest (`io.github.Elias136189/onemodule-mcp`, version `1.0.0-beta.2`).
+- [LLM Installation Guide](https://github.com/Elias-svgc/OneModule-MCP/blob/main/llms-install.md): Deterministic step-by-step instructions for AI coding agents to install, verify, and register `pc_agent_mcp.py`.
+- [MCP Client Configuration Guide](https://github.com/Elias-svgc/OneModule-MCP/blob/main/MCP_CLIENTS.md): Connecting `pc_agent_mcp.py` to Claude Desktop, OpenCode V2, Antigravity, and shared AI mailboxes.
+- [Official MCP Registry Metadata](https://github.com/Elias-svgc/OneModule-MCP/blob/main/server.json): Registry manifest (`io.github.Elias-svgc/onemodule-mcp`, version `1.0.0-beta.2`).
 
 ## Architecture, Mods & Security
 
-- [English Repository README](https://github.com/Elias136189/OneModule-MCP/blob/main/README.md): Source tree overview, comparison table, verification suite, and troubleshooting.
-- [Mods System Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/mods/README.md): Installing and approving isolated stdio MCP mods (`roblox`, `godot`, `unity`, and external GitHub repos) with SHA-256 hashing.
-- [Skills System Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/skills/README.md): Loading `.md` files and standard `SKILL.md` directories (`scripts/`, `references/`, `assets/`) via `skill_list` and `skill_read`.
-- [3D Engines Guide](https://github.com/Elias136189/OneModule-MCP/blob/main/engines/README.md): Blender and SculptGL MCP server configuration and loopback origin verification.
-- [Security Policy](https://github.com/Elias136189/OneModule-MCP/blob/main/SECURITY.md): Supported versions, Private Vulnerability Reporting, and local security boundaries.
+- [English Repository README](https://github.com/Elias-svgc/OneModule-MCP/blob/main/README.md): Source tree overview, comparison table, verification suite, and troubleshooting.
+- [Mods System Guide](https://github.com/Elias-svgc/OneModule-MCP/blob/main/mods/README.md): Installing and approving isolated stdio MCP mods (`roblox`, `godot`, `unity`, and external GitHub repos) with SHA-256 hashing.
+- [Skills System Guide](https://github.com/Elias-svgc/OneModule-MCP/blob/main/skills/README.md): Loading `.md` files and standard `SKILL.md` directories (`scripts/`, `references/`, `assets/`) via `skill_list` and `skill_read`.
+- [3D Engines Guide](https://github.com/Elias-svgc/OneModule-MCP/blob/main/engines/README.md): Blender and SculptGL MCP server configuration and loopback origin verification.
+- [Security Policy](https://github.com/Elias-svgc/OneModule-MCP/blob/main/SECURITY.md): Supported versions, Private Vulnerability Reporting, and local security boundaries.

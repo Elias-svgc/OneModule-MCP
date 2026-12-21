@@ -10,9 +10,9 @@
 
 ## Visual Overview
 
-<!-- DEMO PLACEHOLDER: Replace the block below with ![OneModule MCP Demo](assets/demo.gif) (recommended: 1280x720, < 5 MB) showing start.bat + browser bar + live file/Studio tool call -->
-> **Demo capture slot (`assets/demo.gif` / `assets/demo.png`)**
-> *Workflow:* `start.bat` launches the local WebSocket-to-MCP bridge on `127.0.0.1:17613` → the Chrome/Edge extension injects an unobtrusive control bar into your chosen AI chat → every file edit, command, window capture, or external MCP mod requires your local permission.
+![OneModule MCP Demo](assets/demo.gif)
+
+*Workflow:* `start.bat` launches the local WebSocket-to-MCP bridge on `127.0.0.1:17613` → the Chrome/Edge extension injects an unobtrusive control bar into your chosen AI chat → every file edit, command, window capture, or external MCP mod requires your local permission.
 
 ---
 
@@ -78,7 +78,7 @@
 
 1. **Clone or extract the repository:**
    ```powershell
-   git clone https://github.com/Elias136189/OneModule-MCP.git
+   git clone https://github.com/Elias-svgc/OneModule-MCP.git
    cd "OneModule-MCP"
    ```
 2. **Start the local bridge:**

@@ -15,7 +15,7 @@
 
 Report vulnerabilities privately through **GitHub Private Vulnerability Reporting** (enabled on this repository):
 
-**https://github.com/Elias136189/OneModule-MCP/security/advisories/new**
+**https://github.com/Elias-svgc/OneModule-MCP/security/advisories/new**
 
 ### What to Include
 - Affected component (`bridge.py`, `pc_agent_mcp.py`, `mod_loader.py`, `skill_loader.py`, `window_tools.py`, `engines/`, or `zeroscript-extension/`).

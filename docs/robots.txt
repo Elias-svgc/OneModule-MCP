@@ -17,10 +17,16 @@ Allow: /
 User-agent: Claude-SearchBot
 Allow: /
 
+User-agent: Claude-User
+Allow: /
+
 User-agent: GPTBot
 Disallow: /
 
 User-agent: ClaudeBot
+Disallow: /
+
+User-agent: anthropic-ai
 Disallow: /
 
 User-agent: Google-Extended
@@ -29,4 +35,4 @@ Disallow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://elias136189.github.io/OneModule-MCP/sitemap-pages.xml
+Sitemap: https://elias-svgc.github.io/OneModule-MCP/sitemap-pages.xml

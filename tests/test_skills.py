@@ -256,9 +256,9 @@ class SkillLoaderTests(unittest.TestCase):
                 self.assertTrue(str(out).startswith("ERROR: PermissionError:"), f"Did not block: {cmd} -> {out}")
 
         allowed_cli_commands = [
-            "git remote set-url origin https://github.com/Elias136189/OneModule-MCP.git",
+            "git remote set-url origin https://github.com/Elias-svgc/OneModule-MCP.git",
             "git clone https://github.com/Coding-Solo/godot-mcp",
-            "Invoke-RestMethod -Uri https://api.github.com/repos/Elias136189/OneModule-MCP",
+            "Invoke-RestMethod -Uri https://api.github.com/repos/Elias-svgc/OneModule-MCP",
             "curl -fsSL https://example.com/data.json",
             "python -c \"with open('README.md') as f: print(len(f.read()))\"",
         ]

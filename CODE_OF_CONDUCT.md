@@ -58,7 +58,7 @@ an individual is officially representing the community in public spaces.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project maintainer via GitHub repository moderation tools or a
 private security/moderation report on
-https://github.com/Elias136189/OneModule-MCP.
+https://github.com/Elias-svgc/OneModule-MCP.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All project maintainers are obligated to respect the privacy and security of the
