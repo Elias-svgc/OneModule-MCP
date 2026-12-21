@@ -84,7 +84,7 @@ JSON_FILES = {
     "pc_agent_config.example.json": ["workspace", "allow_shell", "allow_outside_workspace"],
     "pc_agent_config.restricted.example.json": ["workspace", "allow_shell", "allow_outside_workspace"],
     "despertar_config.example.json": ["enabled", "watch", "targets"],
-    "zeroscript-extension/manifest.json": ["manifest_version", "name", "version", "content_scripts"],
+    "onemodule-extension/manifest.json": ["manifest_version", "name", "version", "content_scripts"],
     "config.json": [],
     "mods/roblox/mod.json": ["enabled", "command"],
     "mods/godot/mod.json": ["enabled", "command"],
@@ -119,7 +119,7 @@ OBLIGATORIOS = [
     "docs/sitemap-pages.xml",
     "docs/sitemap.txt",
     "docs/llms.txt",
-    "zeroscript-extension/manifest.json",
+    "onemodule-extension/manifest.json",
     "chat-local/server.py",
     "mod_loader.py",
     "skill_loader.py",
@@ -227,7 +227,7 @@ def revisar_json():
 
 
 def revisar_manifest():
-    p = ROOT / "zeroscript-extension/manifest.json"
+    p = ROOT / "onemodule-extension/manifest.json"
     if not p.exists():
         return
     try:
@@ -270,7 +270,7 @@ def id_extension_desde_key(key_b64: str) -> str:
 
 
 def revisar_id_extension():
-    manifest = ROOT / "zeroscript-extension/manifest.json"
+    manifest = ROOT / "onemodule-extension/manifest.json"
     if not manifest.exists():
         return
     try:
@@ -284,7 +284,7 @@ def revisar_id_extension():
         except Exception:
             return  # ya lo reporta revisar_manifest
     else:
-        esperado = id_extension(ROOT / "zeroscript-extension")
+        esperado = id_extension(ROOT / "onemodule-extension")
 
     patron = re.compile(r"ZS_BRIDGE_EXTENSION_ID=([a-p]{32})")
     vistos = {}
@@ -310,8 +310,8 @@ def revisar_id_extension():
 def revisar_extension_agente_pc():
     """La extension debe incluir las herramientas del agente de PC."""
     esperados = {
-        "zeroscript-extension/core/main.js": "confirmPc",
-        "zeroscript-extension/core/config.js": "pc_shell",
+        "onemodule-extension/core/main.js": "confirmPc",
+        "onemodule-extension/core/config.js": "pc_shell",
         "pc_agent_mcp.py": "skill_read",
     }
     for rel, marca in esperados.items():

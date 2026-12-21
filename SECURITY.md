@@ -18,7 +18,7 @@ Report vulnerabilities privately through **GitHub Private Vulnerability Reportin
 **https://github.com/Elias-svgc/OneModule-MCP/security/advisories/new**
 
 ### What to Include
-- Affected component (`bridge.py`, `pc_agent_mcp.py`, `mod_loader.py`, `skill_loader.py`, `window_tools.py`, `engines/`, or `zeroscript-extension/`).
+- Affected component (`bridge.py`, `pc_agent_mcp.py`, `mod_loader.py`, `skill_loader.py`, `window_tools.py`, `engines/`, or `onemodule-extension/`).
 - Exact commit hash or tag (e.g. `v1.0.0-beta.2`) and Windows / browser version.
 - Minimal step-by-step proof of concept (PoC) and expected security impact.
 
@@ -35,7 +35,7 @@ Report vulnerabilities privately through **GitHub Private Vulnerability Reportin
 - **Arbitrary URL/URI protocol launching** via `pc_shell` or other MCP tools.
 - **Approval or SHA-256 fingerprint bypasses** in `mod_loader.py` (`mods/`) or `skill_loader.py` (`skills/`), including symlink escapes or Zip Slip during GitHub downloads.
 - **Bypassing per-capture Windows consent** or `window_blocked_processes` (password managers and cryptocurrency wallets) in `pc_screenshot`, `pc_window_capture`, or `pc_window_text`.
-- **Manifest V3 privilege escalation** or unintended cross-site exposure in `zeroscript-extension/`.
+- **Manifest V3 privilege escalation** or unintended cross-site exposure in `onemodule-extension/`.
 
 ### Out of Scope
 - Actions explicitly approved by the local user in a browser or native Windows confirmation dialog.

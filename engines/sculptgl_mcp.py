@@ -45,7 +45,7 @@ def _expected_extension_id() -> str:
         return env_id
     if _EXT_ID_CACHE is not None:
         return _EXT_ID_CACHE
-    ext_dir = ROOT_DIR / "zeroscript-extension"
+    ext_dir = ROOT_DIR / "onemodule-extension"
     manifest_path = ext_dir / "manifest.json"
     try:
         raw_bytes: bytes | None = None

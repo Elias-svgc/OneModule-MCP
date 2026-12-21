@@ -89,7 +89,7 @@
 3. **Carga la extensión en el navegador:**
    - Abre `chrome://extensions` (Chrome) o `edge://extensions` (Edge).
    - Activa el **Modo de desarrollador**.
-   - Pulsa **Cargar descomprimida** y elige la carpeta `zeroscript-extension` dentro del proyecto.
+   - Pulsa **Cargar descomprimida** y elige la carpeta `onemodule-extension` dentro del proyecto.
 4. **Conecta tu chat de IA:**
    - Abre cualquiera de los chats compatibles (por ejemplo `https://chat.deepseek.com`, `https://claude.ai`, `https://chatgpt.com` o `https://gemini.google.com`).
    - Pulsa **Start agent** en la barra superior de OneModule MCP y pídele ayuda con tu proyecto.

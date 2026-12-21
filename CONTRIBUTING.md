@@ -14,7 +14,7 @@ OneModule MCP is distributed under the **GNU General Public License v3.0 (GPL-3.
 2. **Never weaken security boundaries:**
    - Local HTTP/WebSocket listeners must bind only to `127.0.0.1` and validate `Origin` / `Host` headers (never `Access-Control-Allow-Origin: *`).
    - File mutations, outside-workspace access, screen/window captures, and external `mods/` or `skills/` must preserve explicit user confirmation and SHA-256 tamper invalidation.
-   - Do not use `eval()`, `new Function()`, `<all_urls>`, or remote code in `zeroscript-extension/`.
+   - Do not use `eval()`, `new Function()`, `<all_urls>`, or remote code in `onemodule-extension/`.
    - Never open URLs or custom URI handlers via `cmd.exe`, PowerShell, `explorer`, or `webbrowser` inside MCP tools.
 3. **Windows batch line endings & paths:**
    - All `.bat` and `.cmd` files **must** use `CRLF` (`\r\n`) line endings (`cmd.exe` fails on `goto`/labels with `LF`) and quote paths so directories with spaces (e.g. `C:\...\OneModule MCP`) always work.
@@ -39,14 +39,14 @@ $env:ZS_SKILL_ERROR_DIALOG="0"
 python -m unittest discover -s tests -v
 
 # 4. Browser extension parser, DOM adapter & handoff tests
-node zeroscript-extension/test-parser.js
-node zeroscript-extension/test-chatgpt.js
-node zeroscript-extension/test-handoff.js
+node onemodule-extension/test-parser.js
+node onemodule-extension/test-chatgpt.js
+node onemodule-extension/test-handoff.js
 ```
 
 ## Pull Request Process
 
 1. Fork the repository and create a focused branch (`feat/...`, `fix/...`, `docs/...`, or `security/...`).
-2. Add or update unit tests in `tests/` (Python) or `zeroscript-extension/test-*.js` (JavaScript) for any behavioral change.
+2. Add or update unit tests in `tests/` (Python) or `onemodule-extension/test-*.js` (JavaScript) for any behavioral change.
 3. Update both [README.md](README.md) (English) and [README.es.md](README.es.md) (Spanish) when changing user-facing features or flags, and add an entry under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
 4. Ensure `python comprobar_proyecto.py` reports **0 blocking problems and 0 personal-path warnings**.

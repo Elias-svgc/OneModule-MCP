@@ -55,10 +55,10 @@ jobs:
 
       - name: Check JavaScript syntax & run extension test suites
         run: |
-          Get-ChildItem -Path zeroscript-extension -Recurse -Filter *.js | ForEach-Object {
+          Get-ChildItem -Path onemodule-extension -Recurse -Filter *.js | ForEach-Object {
             node --check $_.FullName
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          node zeroscript-extension/test-parser.js
-          node zeroscript-extension/test-chatgpt.js
-          node zeroscript-extension/test-handoff.js
+          node onemodule-extension/test-parser.js
+          node onemodule-extension/test-chatgpt.js
+          node onemodule-extension/test-handoff.js

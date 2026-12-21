@@ -43,9 +43,9 @@ jobs:
           python comprobar_proyecto.py; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python pc_agent_mcp.py --check; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -v; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node zeroscript-extension/test-parser.js; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node zeroscript-extension/test-chatgpt.js; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node zeroscript-extension/test-handoff.js; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node onemodule-extension/test-parser.js; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node onemodule-extension/test-chatgpt.js; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node onemodule-extension/test-handoff.js; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build release archives and SHA-256 checksums
         shell: pwsh
@@ -59,21 +59,21 @@ jobs:
           git archive --format=zip --prefix="OneModule-MCP/" -o $appZip HEAD
 
           # 2. Unpacked extension bundle (preserves static RSA 'key' for automatic bridge.py Origin matching)
-          $stageUnpacked = New-Item -ItemType Directory -Force -Path "dist/_stage_unpacked/zeroscript-extension"
-          Get-ChildItem -Path "zeroscript-extension" -Recurse -File |
+          $stageUnpacked = New-Item -ItemType Directory -Force -Path "dist/_stage_unpacked/onemodule-extension"
+          Get-ChildItem -Path "onemodule-extension" -Recurse -File |
             Where-Object { $_.Name -notlike "test-*.js" -and $_.Name -ne "STORE_JUSTIFICATION.md" } |
             ForEach-Object {
-              $rel = $_.FullName.Substring((Resolve-Path "zeroscript-extension").Path.Length + 1)
+              $rel = $_.FullName.Substring((Resolve-Path "onemodule-extension").Path.Length + 1)
               $dst = Join-Path $stageUnpacked.FullName $rel
               New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
               Copy-Item -LiteralPath $_.FullName -Destination $dst -Force
             }
           $unpackedZip = "dist/OneModule-MCP-extension-$tag-unpacked.zip"
-          Compress-Archive -Path "dist/_stage_unpacked/zeroscript-extension" -DestinationPath $unpackedZip -Force
+          Compress-Archive -Path "dist/_stage_unpacked/onemodule-extension" -DestinationPath $unpackedZip -Force
 
           # 3. Web Store extension bundle (omits 'key' field for Chrome Web Store / Edge Add-ons upload)
           $stageStore = New-Item -ItemType Directory -Force -Path "dist/_stage_store"
-          Copy-Item -Path "dist/_stage_unpacked/zeroscript-extension/*" -Destination $stageStore.FullName -Recurse -Force
+          Copy-Item -Path "dist/_stage_unpacked/onemodule-extension/*" -Destination $stageStore.FullName -Recurse -Force
           python -c "import json, pathlib; p = pathlib.Path('dist/_stage_store/manifest.json'); d = json.loads(p.read_text(encoding='utf-8')); d.pop('key', None); p.write_text(json.dumps(d, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')"
           $storeZip = "dist/OneModule-MCP-extension-$tag-webstore.zip"
           Compress-Archive -Path "dist/_stage_store/*" -DestinationPath $storeZip -Force

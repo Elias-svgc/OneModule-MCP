@@ -134,7 +134,7 @@ def _enable_ansi_colors():
 
 
 HOST = "127.0.0.1"
-# Keep in sync with zeroscript-extension/manifest.json "version" - printed at
+# Keep in sync with onemodule-extension/manifest.json "version" - printed at
 # startup so a user's terminal output alone tells us which build they're on.
 BRIDGE_VERSION = "2.2.0"
 PORT = int(os.environ.get("ZS_BRIDGE_PORT", "17613"))
@@ -1540,7 +1540,7 @@ _AUTO_EXT_ID_CACHE = None
 
 
 def _derive_extension_id():
-    """Derive the Chrome extension ID from zeroscript-extension/manifest.json.
+    """Derive the Chrome extension ID from onemodule-extension/manifest.json.
 
     Uses the static RSA public 'key' in manifest.json when present (same ID on
     every PC and folder), otherwise hashes the absolute path of the extension
@@ -1549,7 +1549,7 @@ def _derive_extension_id():
     global _AUTO_EXT_ID_CACHE
     if _AUTO_EXT_ID_CACHE is not None:
         return _AUTO_EXT_ID_CACHE
-    ext_dir = os.path.join(HERE, "zeroscript-extension")
+    ext_dir = os.path.join(HERE, "onemodule-extension")
     manifest_path = os.path.join(ext_dir, "manifest.json")
     try:
         import base64

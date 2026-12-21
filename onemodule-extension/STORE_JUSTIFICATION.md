@@ -1,6 +1,6 @@
 # Chrome Web Store & Microsoft Edge Add-ons — Review & Privacy Justifications
 
-Use the verified texts below when submitting **OneModule MCP** (`zeroscript-extension/`) to the **Chrome Web Store Developer Dashboard** or **Microsoft Partner Center (Edge Add-ons)**.
+Use the verified texts below when submitting **OneModule MCP** (`onemodule-extension/`) to the **Chrome Web Store Developer Dashboard** or **Microsoft Partner Center (Edge Add-ons)**.
 
 ---
 

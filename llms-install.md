@@ -89,7 +89,7 @@ By default (`pc_agent_config.example.json`), OneModule MCP enforces conservative
 
 - **Browser Extension + WebSocket Bridge (12 web AI chats):**
   1. Run `start.bat` to launch `bridge.py` on `ws://127.0.0.1:17613`.
-  2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select `C:\Tools\OneModule-MCP\zeroscript-extension`.
+  2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select `C:\Tools\OneModule-MCP\onemodule-extension`.
 - **Install External MCP Mods or `SKILL.md` Skills from GitHub:**
   ```bat
   pc_agent_mcp.cmd --help

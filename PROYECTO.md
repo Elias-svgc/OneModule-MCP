@@ -66,7 +66,7 @@ El bridge lanza un proceso `pc_agent_mcp.py --agent <NombreDeLaWeb> --alias <pro
 | `despertar_config.json` | Destinos del despertar, presupuesto y prompt fijo |
 | `limpiar_buzon.py` | Archiva mensajes leídos con más de N días |
 | `chat-local\` | Página de chat: `server.py`, `chat.html`, `lanzar_chat.ps1`, `iniciar_chat.bat`, `detener_chat.bat` |
-| `zeroscript-extension\` | Extensión de navegador (manifest v3 con `"key"` RSA fija), proveedores y pruebas en Node |
+| `onemodule-extension\` | Extensión de navegador (manifest v3 con `"key"` RSA fija), proveedores y pruebas en Node |
 | `vigilante_cambios.py` / `vigilante_cambios.bat` | Vigilante del sistema de archivos (necesita `watchdog`). Precarga `(mtime_ns, size)` al arrancar para ignorar lecturas y registra CREATED, MODIFIED, DELETED y MOVED en `logs\registro_cambios\cambios_AAAA-Wss.log`. Ignora `__pycache__`, `.git`, `logs`, `backups`, `assets`, `runtime` y `workspace_wake`. Comandos: `run`, `start`, `ensure`, `stop`, `status`, `ver [N]` |
 | `instalar_vigilante.bat` / `desinstalar_vigilante.bat` | La instalación crea `ZeroScript_Vigilante_Cambios.vbs` en la carpeta Inicio del usuario (sin admin; `ensure` lo hace automáticamente solo en PCs nuevas). `desinstalar_vigilante.bat` detiene el proceso, borra el VBS de Inicio y elimina la tarea programada si existiera |
 | `README.md`, `MCP_CLIENTS.md`, `CHANGELOG.md` | Documentación principal (Beta `0.4.0`) e historial |
@@ -88,7 +88,7 @@ El bridge lanza un proceso `pc_agent_mcp.py --agent <NombreDeLaWeb> --alias <pro
   `add_server`, `remove_server`, `restart_mcp`.
 - **Control de origen y token (`bridge.py`):** rechaza las conexiones sin cabecera `Origin` y solo acepta
   los orígenes `chrome-extension://` / `moz-extension://`. Si `ZS_BRIDGE_EXTENSION_ID` no está definida,
-  `bridge.py` deriva el ID automáticamente del campo `"key"` de `zeroscript-extension\manifest.json`
+  `bridge.py` deriva el ID automáticamente del campo `"key"` de `onemodule-extension\manifest.json`
   (`kmjgngkgeagldpddkklmdmllbkdopldb`, igual en cualquier carpeta o PC). Además soporta el token
   compartido opcional `ZS_BRIDGE_TOKEN` (validado con `hmac.compare_digest` vía `?token=`, `Bearer` o
   `X-ZS-Token`) y orígenes adicionales con `ZS_BRIDGE_ALLOWED_ORIGINS`.
@@ -241,7 +241,7 @@ todos los procesos `pc_agent_mcp.py`, el mensajero y el servidor de `chat-local`
 El archivo debe estar en **CRLF**: en LF, `cmd.exe` desalinea bloques y `goto`, y aparecen errores
 como `No se esperaba . en este momento`. Todo queda en `logs\start.log`.
 
-### 4.7 Extensión de navegador (`zeroscript-extension\`, ZeroScriptModify v0.2.0)
+### 4.7 Extensión de navegador (`onemodule-extension\`, ZeroScriptModify v0.2.0)
 
 - Manifest v3. Un service worker (`background.js`) mantiene el WebSocket al bridge con reconexión y
   latido. `core\main.js` (263 KB) contiene el bucle del agente, la interfaz y la confirmación antes de

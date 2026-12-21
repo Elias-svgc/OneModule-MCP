@@ -2,7 +2,7 @@
 
 > Open-source, local-first Model Context Protocol (MCP) bridge and Manifest V3 browser extension for Windows 10/11 (GNU GPL-3.0) connecting 12 web AI chats and desktop MCP clients to local files, 3D/game-engine mods, and reusable `SKILL.md` skills without API keys.
 
-OneModule MCP provides two local entry points on Windows: `bridge.py` (`ws://127.0.0.1:17613`) for browser AI chats via `zeroscript-extension/`, and `pc_agent_mcp.py` (`stdio` JSON-RPC 2.0, MCP `2024-11-05` through `2025-11-25`) for standalone MCP clients such as Claude Desktop, Antigravity, OpenCode, Cursor, Windsurf, Cline, and Continue.
+OneModule MCP provides two local entry points on Windows: `bridge.py` (`ws://127.0.0.1:17613`) for browser AI chats via `onemodule-extension/`, and `pc_agent_mcp.py` (`stdio` JSON-RPC 2.0, MCP `2024-11-05` through `2025-11-25`) for standalone MCP clients such as Claude Desktop, Antigravity, OpenCode, Cursor, Windsurf, Cline, and Continue.
 
 ## Documentation
 

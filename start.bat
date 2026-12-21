@@ -11,7 +11,7 @@ set "PYTHONIOENCODING=utf-8"
 if not defined ZS_BRIDGE_PORT set "ZS_BRIDGE_PORT=17613"
 
 REM El ID de la extension ya se fija automaticamente en bridge.py usando el
-REM campo "key" de zeroscript-extension\manifest.json (o la ruta actual si no
+REM campo "key" de onemodule-extension\manifest.json (o la ruta actual si no
 REM tiene "key"). Si necesitas forzar otro ID, define ZS_BRIDGE_EXTENSION_ID.
 
 REM Preparar carpetas y configuraciones iniciales con rutas relativas si faltan

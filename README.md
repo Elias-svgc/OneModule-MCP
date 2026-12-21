@@ -89,7 +89,7 @@
 3. **Load the browser extension:**
    - Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
    - Enable **Developer mode**.
-   - Click **Load unpacked** and select the `zeroscript-extension` folder inside this repository.
+   - Click **Load unpacked** and select the `onemodule-extension` folder inside this repository.
 4. **Connect an AI chat:**
    - Open any supported chat (e.g. `https://chat.deepseek.com`, `https://claude.ai`, `https://chatgpt.com`, or `https://gemini.google.com`).
    - Click **Start agent** in the top OneModule MCP bar and ask the AI to inspect or work on your project.
